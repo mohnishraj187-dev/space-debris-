@@ -1567,7 +1567,9 @@ Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join('
       const time = new Date(nearest.utcMs).toISOString();
       const heading = document.createElement('strong');
       heading.textContent = `${partner.name} · NORAD ${nearest.id}`;
-      output.prepend(heading, `${nearest.boundary ? 'Window boundary' : 'Closest approach'} · ${time.slice(0,19).replace('T',' ')} UTC`);
+      const timestamp = document.createElement("span");
+      timestamp.textContent = `${nearest.boundary ? 'Window boundary' : 'Closest approach'} · ${time.slice(0,19).replace('T',' ')} UTC`;
+      output.prepend(heading, timestamp);
       document.getElementById('p-miss').innerText = nearest.distanceKm.toFixed(3)+' km';
       document.getElementById('p-relvel').innerText = nearest.speedKmS.toFixed(3)+' km/s';
       document.getElementById('p-tca').innerText = ((nearest.utcMs-start)/1000).toFixed(1)+' s';
