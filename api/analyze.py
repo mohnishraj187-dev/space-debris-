@@ -7,13 +7,13 @@ def risk_proxy(x):
     d_norm = x["miss_distance"] / max(1.0, x["uncertainty"] + x["hard_body_radius"])
     proximity = math.exp(-0.5 * d_norm * d_norm)
     urgency = max(0.0, 1.0 - x["time_to_closest_approach"] / 86400.0)
-    speed_factor = min(1.0, x["relative_speed"] / 12.0)
+    speed_factor = min(1.0, x["relative_speed"] / 12000.0)
     return min(1.0, 0.72 * proximity + 0.18 * urgency + 0.10 * speed_factor)
 
 def make_data(n=900, seed=7):
     rng = random.Random(seed); data=[]
     for _ in range(n):
-        x = {"miss_distance": rng.uniform(20, 5000), "relative_speed": rng.uniform(.2, 15),
+        x = {"miss_distance": rng.uniform(20, 5000), "relative_speed": rng.uniform(200, 15000),
              "time_to_closest_approach": rng.uniform(900, 172800), "uncertainty": rng.uniform(5, 600),
              "hard_body_radius": rng.uniform(1, 30)}
         y = 1 if risk_proxy(x) >= .34 else 0

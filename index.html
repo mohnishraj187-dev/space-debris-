@@ -1252,7 +1252,7 @@
       </div>
 
       <div class="detail-group">
-        <div class="detail-title">Conjunction Variables</div>
+        <div class="detail-title">Sample conjunction variables</div>
         <div class="detail-grid">
           <div class="detail-item"><div class="detail-key">Miss Distance</div><div id="p-miss" class="detail-val">0 m</div></div>
           <div class="detail-item"><div class="detail-key">Rel Velocity</div><div id="p-relvel" class="detail-val">0 m/s</div></div>
@@ -1261,8 +1261,21 @@
         </div>
       </div>
 
+      <button class="btn-action" style="width:100%; padding:10px" onclick="runScreening()">SCREEN ORBITS · NEXT 24 H</button>
+      <div id="screen-result" role="status" style="white-space:pre-line;font-size:12px;line-height:1.6"></div>
+
+      <details class="risk-box" id="pc-panel">
+        <summary style="cursor:pointer">Collision probability · 2D Gaussian</summary>
+        <p style="font-size:12px">Short, straight-line encounter with independent errors. Supply both TEME position covariances at the displayed time (m²) and the sum of the radii (m). TLEs alone lack these inputs.</p>
+        <button class="btn-action" onclick="loadExample()">Load synthetic example</button>
+        <p id="pc-source" style="font-size:12px"></p>
+        <textarea id="pc-input" aria-label="Position covariances and combined radius in JSON" rows="10" spellcheck="false" style="width:100%;background:transparent;color:inherit;font:12px monospace"></textarea>
+        <button class="btn-action" onclick="computePc()">Calculate Pc</button>
+        <div id="pc-result" role="status" style="font-size:12px;white-space:pre-line"></div>
+      </details>
+
       <button class="btn-action" style="width:100%; padding:10px;" onclick="runAnalysis()">
-        RUN PROTOTYPE RISK ASSESSMENT
+        RUN DEMO RISK SCORE
       </button>
 
       <div class="risk-box" id="risk-output">
@@ -1295,6 +1308,7 @@
   <!-- Three.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- SGP4 propagator for public TLE data -->
+  <script src="/encounter.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
 
   <script>
@@ -1435,6 +1449,9 @@
 
     // Inspect Object Panel
     function inspectObject(id) {
+      resetPc();
+      document.getElementById('pc-panel').open = false;
+      document.getElementById('screen-result').textContent = '';
       selectedObject = objectsData.find(o => o.event_id === id);
       if (!selectedObject) return;
 
@@ -1463,6 +1480,76 @@
       document.getElementById('side-panel').classList.remove('open');
     }
 
+    let pcState, pcRevision = 0;
+    const pcInput = document.getElementById('pc-input');
+    const pcResult = document.getElementById('pc-result');
+    pcInput.oninput = () => { pcRevision++; pcResult.textContent = ''; };
+
+    function resetPc(state = null, label = 'Screen an interior closest approach or load the example.', example = false) {
+      pcRevision++;
+      pcState = state;
+      pcResult.textContent = '';
+      document.getElementById('pc-source').textContent = label;
+      pcInput.disabled = !state;
+      const matrix = example ? '[[50,0,0],[0,50,0],[0,0,50]]' : 'null';
+      pcInput.value = state ? `{
+  "primary_m2": ${matrix},
+  "secondary_m2": ${matrix},
+  "combined_radius_m": ${example ? 10 : 'null'}
+}` : '';
+    }
+
+    function loadExample() {
+      resetPc({relative_position_m:[0,0,0], relative_velocity_mps:[0,0,8000]},
+        'Synthetic example only · zero miss distance · 8 km/s. Independent of the selected object.', true);
+    }
+
+    async function computePc() {
+      if (!pcState) {
+        pcResult.textContent = 'No encounter selected.';
+        return;
+      }
+      const revision = ++pcRevision;
+      pcResult.textContent = 'Integrating…';
+      try {
+        const response = await fetch('/api/probability', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...JSON.parse(pcInput.value), ...pcState})
+        });
+        const result = await response.json();
+        if (revision !== pcRevision) return;
+        if (!response.ok) throw new Error(result.error);
+        const value = result.below_floor ? '< 1e-9' : result.pc.toPrecision(6);
+        pcResult.textContent = `Pc ${value} · conditional on entered data
+Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join(' / ')}`;
+      } catch (error) {
+        if (revision === pcRevision) pcResult.textContent = 'Pc unavailable · ' + error.message;
+      }
+    }
+
+    function runScreening() {
+      resetPc();
+      const output = document.getElementById('screen-result');
+      if (!selectedObject.liveOrbit || !window.satellite) {
+        output.textContent = 'No orbital elements available for this object. Demo data excluded.';
+        return;
+      }
+      const {nearest, screened, failed} = screenCatalog(selectedObject, objectsData, Date.now(), satellite);
+      output.textContent = `SGP4 · ${screened} pairs screened · ${failed} failed. Demo orbits excluded.`;
+      if (!nearest) return;
+      output.textContent += `
+Nearest object · NORAD ${nearest.id}
+${nearest.boundary ? 'Window boundary' : 'Closest approach'} · ${new Date(nearest.utcMs).toISOString().slice(0,19)} UTC
+Separation ≈ ${nearest.distanceKm.toFixed(3)} km
+Relative speed ≈ ${nearest.speedKmS.toFixed(3)} km/s
+Geometry only. Pc requires separate inputs.`;
+      if (!nearest.boundary) {
+        const {relative_position_m, relative_velocity_mps} = nearest;
+        resetPc({relative_position_m, relative_velocity_mps},
+          `NORAD ${selectedObject.norad_id} / ${nearest.id} · ${new Date(nearest.utcMs).toISOString()} · user-supplied uncertainties`);
+      }
+    }
+
     async function runAnalysis() {
       if (!selectedObject) return;
       const payload = {
@@ -1489,13 +1576,13 @@
         outBox.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center">
             <span class="badge ${badgeClass}">${d.risk_level} RISK</span>
-            <span style="font-family:var(--font-mono); font-size:18px; font-weight:700; color:#fff">${(d.combined_risk * 100).toFixed(1)}%</span>
+            <span style="font-family:var(--font-mono); font-size:18px; font-weight:700; color:#fff">${(d.combined_risk * 100).toFixed(1)}/100</span>
           </div>
           <div style="font-size:11px; color:var(--text-muted); line-height:1.6; margin-top:6px">
-            <b>ML Probability:</b> ${(d.ml_probability * 100).toFixed(1)}%<br>
-            <b>Physics Metric:</b> ${(d.physics_score * 100).toFixed(1)}%<br>
-            <b>Target Separation:</b> ${d.required_separation_m} m<br>
-            <b>Estimated ΔV:</b> ${d.estimated_delta_v_mps} m/s
+            <b>Demo model score:</b> ${(d.ml_probability * 100).toFixed(1)}/100<br>
+            <b>Heuristic score:</b> ${(d.physics_score * 100).toFixed(1)}/100<br>
+            <b>Separation shortfall:</b> ${d.required_separation_m} m<br>
+            <b>Illustrative ΔV:</b> ${d.estimated_delta_v_mps} m/s
           </div>
           <div style="background:rgba(255,255,255,0.04); padding:8px 10px; border-radius:4px; font-size:11px; color:var(--text-main); margin-top:4px">
             <b>Operator Advisory:</b> ${d.suggestion}
