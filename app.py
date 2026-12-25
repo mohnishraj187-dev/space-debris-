@@ -10,6 +10,8 @@ from api.orbits import live_orbits
 HTML=Path(__file__).with_name("index.html").read_text()
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/api/probability":
+            return ProbabilityHandler.do_GET(self)
         if self.path == "/encounter.js":
             body = Path(__file__).with_name("encounter.js").read_bytes()
             self.send_response(200)

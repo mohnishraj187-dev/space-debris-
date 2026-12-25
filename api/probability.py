@@ -121,7 +121,45 @@ def calculate(data):
             "principal_sigma_m": sigmas, "reporting_floor": 1e-9}
 
 
+# NASA CARA HST / DIAMANT R/B CDM, TCA 2023-06-13T00:19:23.766Z
+# https://raw.githubusercontent.com/nasa/CARA_Analysis_Tools/master/DataFiles/PcTestCaseCDMs/000020580_conj_000002017_20230613_001923_20230608_063715.cdm
+# EME2000 km, km/s and lower triangle of RTN position covariance in m².
+HST_CASE = [[[-5087.4779948652185, -3347.7171033047343, -3253.873470931891], [3.977708250257316, -6.4601110547115645, 0.4314950980948283], [885.2074177874745, -265435.4388641189, 84938293.53826459, -33.481680662939475, 11241.681416057809, 105.54800493583011]], [[-5080.813031648461, -3358.0494450113656, -3253.4342134207604], [2.905874068526056, -7.072823336626883, 2.281076266220716], [20112.92667560682, 707751.6493141975, 25300494.208604198, 193.60361071086132, 6337.0144015721935, 183.10941430352858]]]
+
+
+def historical_case():
+    def unit(v):
+        return [x/math.hypot(*v) for x in v]
+
+    def rotate(record):
+        r, v, (rr,tr,tt,nr,nt,nn) = record
+        radial, normal = unit(r), unit(cross(r,v))
+        axes = list(zip(radial, cross(normal,radial), normal))
+        cov = [[rr,tr,nr],[tr,tt,nt],[nr,nt,nn]]
+        out = [[0.]*3 for _ in range(3)]
+        for i in range(3):
+            for j in range(i+1):
+                out[i][j] = out[j][i] = dot(axes[i],[dot(row,axes[j]) for row in cov])
+        return out
+
+    a,b = HST_CASE
+    r,v = [[(x-y)*1000 for x,y in zip(a[k],b[k])] for k in (0,1)]
+    return dict(relative_position_m=r, relative_velocity_mps=v, combined_radius_m=10,
+                primary_m2=rotate(a), secondary_m2=rotate(b))
+
+
 class handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        data = historical_case()
+        result = calculate(data)
+        result.update(distance_m=math.hypot(*data['relative_position_m']),
+                      speed_mps=math.hypot(*data['relative_velocity_mps']),
+                      published_pc=1.862e-5)
+        self.send_response(200)
+        self.send_header("Content-Type","application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(result).encode())
+
     def do_POST(self):
         try:
             size = int(self.headers.get("Content-Length",0))

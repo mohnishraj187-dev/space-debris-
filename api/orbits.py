@@ -5,6 +5,7 @@ cloud labels intentionally have no live TLE: assigning one arbitrarily would
 misrepresent the fragment's real position.
 """
 import csv
+from concurrent.futures import ThreadPoolExecutor
 import json
 import time
 from pathlib import Path
@@ -21,30 +22,62 @@ def catalog_rows():
         return [row for row in csv.DictReader(file) if row.get("norad_id")]
 
 
-def tle_for(norad_id):
-    url = "https://celestrak.org/NORAD/elements/gp.php?CATNR={}&FORMAT=TLE".format(norad_id)
+def parse_feed(lines, group=None):
+    for idx, first in enumerate(lines[:-1]):
+        second = lines[idx+1]
+        if not first.startswith("1 ") or not second.startswith("2 "):
+            continue
+        number = first[2:7].strip()
+        if not number.isdecimal() or number != second[2:7].strip():
+            continue
+        name = lines[idx-1] if idx and not lines[idx-1].startswith("2 ") else ""
+        yield dict(norad_id=str(int(number)), tle1=first, tle2=second,
+                   name=name[:48], group=group, retrieved_at=int(time.time()))
+
+
+def fetch_feed(query):
+    url = "https://celestrak.org/NORAD/elements/gp.php?" + query + "&FORMAT=TLE"
     request = Request(url, headers={"User-Agent": "OrbitalGuard-Demo/1.0"})
     with urlopen(request, timeout=8) as response:
-        lines = [line.strip() for line in response.read().decode("utf-8").splitlines() if line.strip()]
-    line1 = next((line for line in lines if line.startswith("1 ")), None)
-    line2 = next((line for line in lines if line.startswith("2 ")), None)
-    if not line1 or not line2:
-        raise ValueError("No usable TLE returned")
-    return {"norad_id": norad_id, "tle1": line1, "tle2": line2, "retrieved_at": int(time.time())}
+        lines = response.read().decode("utf-8").splitlines()
+    group = query[6:] if query.startswith("GROUP=") else None
+    return list(parse_feed([line.strip() for line in lines if line.strip()], group))
 
 
 def live_orbits():
     if time.time() - _cache["at"] < CACHE_SECONDS:
         return _cache["data"]
+    rows = catalog_rows()
     results = {}
-    for row in catalog_rows():
-        try:
-            results[row["event_id"]] = tle_for(row["norad_id"])
-        except Exception:
-            # A temporary upstream outage leaves this object in the clearly
-            # labelled simulated fallback state on the client.
-            continue
-    _cache.update({"at": time.time(), "data": results})
+    seen = set()
+    # Limit the size of the interactive 24-hour search on modest laptops.
+    queries = ["CATNR="+row["norad_id"] for row in rows]
+    queries += ["GROUP=weather", "GROUP=iridium-33-debris"]
+    with ThreadPoolExecutor(max_workers=7) as pool:
+        jobs = [pool.submit(fetch_feed,q) for q in queries]
+        for i,job in enumerate(jobs):
+            try:
+                feed = job.result()
+            except (OSError, ValueError):
+                continue
+            count = 0
+            for record in feed:
+                number = record["norad_id"]
+                if number in seen:
+                    continue
+                if i < len(rows):
+                    if number != rows[i]["norad_id"]:
+                        continue
+                    key = rows[i]["event_id"]
+                else:
+                    key = "NORAD-" + number
+                results[key] = record
+                seen.add(number)
+                count += 1
+                if count >= 10:
+                    break
+    if results:
+        _cache.update({"at": time.time(), "data": results})
     return results
 
 

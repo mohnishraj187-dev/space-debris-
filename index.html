@@ -499,6 +499,10 @@
       font-size: 20px;
       cursor: pointer;
     }
+    .panel-body > * {flex-shrink:0}
+    #screen-result {border-left:3px solid var(--accent-cyan); color:var(--text-muted)}
+    #screen-result strong {font-size:14px;color:var(--accent-cyan)}
+    #pc-result, #replay-result {line-height:1.6;color:var(--accent-cyan)}
     .panel-body {
       padding: 20px;
       overflow-y: auto;
@@ -825,9 +829,9 @@
           <div class="stat-sub">Payload Assets</div>
         </div>
         <div class="stat-card risk">
-          <div class="stat-label">Potential Risks</div>
+          <div class="stat-label">Sample risk flags</div>
           <div class="stat-value" id="stat-risks">3</div>
-          <div class="stat-sub">Elevated Conjunction Probability</div>
+          <div class="stat-sub">Demo catalog only</div>
         </div>
       </div>
 
@@ -1002,7 +1006,7 @@
               <option value="DEBRIS">Debris</option>
             </select>
             <select id="overview-status" class="select-filter" onchange="filterObjects()">
-              <option value="ALL">All Risk Statuses</option>
+              <option value="ALL">All demo risks</option>
               <option value="LOW">Low Risk</option>
               <option value="MEDIUM">Medium Risk</option>
               <option value="HIGH">High Risk</option>
@@ -1020,7 +1024,7 @@
                 <th>Altitude</th>
                 <th>Velocity</th>
                 <th>Inclination</th>
-                <th>Risk Status</th>
+                <th>Demo risk</th>
                 <th>Action</th>
               </tr>
             </thead>
@@ -1063,8 +1067,8 @@
                 <th>Altitude</th>
                 <th>Velocity</th>
                 <th>Inclination</th>
-                <th>Miss Distance</th>
-                <th>Status</th>
+                <th>Sample miss</th>
+                <th>Demo risk</th>
                 <th>Action</th>
               </tr>
             </thead>
@@ -1243,26 +1247,26 @@
         <div class="detail-title">Orbital Parameters</div>
         <div class="detail-grid">
           <div class="detail-item"><div class="detail-key">Type</div><div id="p-type" class="detail-val">DEBRIS</div></div>
-          <div class="detail-item"><div class="detail-key">Status</div><div id="p-status" class="detail-val">LOW</div></div>
+          <div class="detail-item"><div class="detail-key">Orbit basis</div><div id="p-status" class="detail-val">LOW</div></div>
           <div class="detail-item"><div class="detail-key">Altitude</div><div id="p-alt" class="detail-val">0 km</div></div>
           <div class="detail-item"><div class="detail-key">Velocity</div><div id="p-vel" class="detail-val">0 km/s</div></div>
           <div class="detail-item"><div class="detail-key">Inclination</div><div id="p-inc" class="detail-val">0°</div></div>
-          <div class="detail-item"><div class="detail-key">Data Source</div><div class="detail-val" style="color:var(--accent-cyan)">Demo Catalog</div></div>
+          <div class="detail-item"><div class="detail-key">Element epoch · UTC</div><div id="p-epoch" class="detail-val" style="color:var(--accent-cyan)">—</div></div>
         </div>
       </div>
 
       <div class="detail-group">
-        <div class="detail-title">Sample conjunction variables</div>
+        <div class="detail-title">Predicted encounter · 24 h</div>
         <div class="detail-grid">
           <div class="detail-item"><div class="detail-key">Miss Distance</div><div id="p-miss" class="detail-val">0 m</div></div>
           <div class="detail-item"><div class="detail-key">Rel Velocity</div><div id="p-relvel" class="detail-val">0 m/s</div></div>
-          <div class="detail-item"><div class="detail-key">Time to TCA</div><div id="p-tca" class="detail-val">0 s</div></div>
-          <div class="detail-item"><div class="detail-key">Uncertainty</div><div id="p-unc" class="detail-val">0 m</div></div>
+          <div class="detail-item"><div class="detail-key">From scan start</div><div id="p-tca" class="detail-val">0 s</div></div>
+          <div class="detail-item"><div class="detail-key">Position covariance</div><div id="p-unc" class="detail-val">0 m</div></div>
         </div>
       </div>
 
       <button class="btn-action" style="width:100%; padding:10px" onclick="runScreening()">SCREEN ORBITS · NEXT 24 H</button>
-      <div id="screen-result" role="status" style="white-space:pre-line;font-size:12px;line-height:1.6"></div>
+      <div class="risk-box" id="screen-result" role="status" style="white-space:pre-line;font-size:12px;line-height:1.6"></div>
 
       <details class="risk-box" id="pc-panel">
         <summary style="cursor:pointer">Collision probability · 2D Gaussian</summary>
@@ -1274,14 +1278,13 @@
         <div id="pc-result" role="status" style="font-size:12px;white-space:pre-line"></div>
       </details>
 
-      <button class="btn-action" style="width:100%; padding:10px;" onclick="runAnalysis()">
-        RUN DEMO RISK SCORE
-      </button>
-
-      <div class="risk-box" id="risk-output">
-        <div style="font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:600">Decision Support Output</div>
-        <div style="font-size:12px; color:var(--text-dim)">Click button above to evaluate risk model.</div>
-      </div>
+      <details class="risk-box">
+        <summary style="cursor:pointer">Historical replay · NASA CARA</summary>
+        <p style="font-size:12px">Hubble / Diamant R/B · 13 Jun 2023, 00:19:23.766 UTC. Separate archived prediction using the recorded covariances and 10 m combined radius.</p>
+        <button class="btn-action" onclick="replayCARA()">Recalculate archived Pc</button>
+        <p id="replay-result" role="status" style="font-size:12px;white-space:pre-line"></p>
+        <a style="color:var(--text-muted);font-size:12px" href="https://raw.githubusercontent.com/nasa/CARA_Analysis_Tools/master/DataFiles/PcTestCaseCDMs/000020580_conj_000002017_20230613_001923_20230608_063715.cdm" target="_blank" rel="noopener">Original NASA conjunction message ↗</a>
+      </details>
     </div>
   </div>
 
@@ -1353,13 +1356,32 @@
         if (!res.ok) throw new Error('orbit source unavailable');
         const payload = await res.json();
         let liveCount = 0;
-        objectsData.forEach(item => {
-          const tle = payload.orbits && payload.orbits[item.event_id];
-          if (tle && window.satellite) {
-            item.liveOrbit = { ...tle, satrec: satellite.twoline2satrec(tle.tle1, tle.tle2) };
-            liveCount++;
+        for (const [key,tle] of Object.entries(payload.orbits || {})) {
+          if (!window.satellite) break;
+          let item = objectsData.find(o => o.event_id === key);
+          if (!item && /^NORAD-[0-9]+$/.test(key)) {
+            item = {event_id:key, norad_id:tle.norad_id, status:'UNKNOWN', miss_distance:'—',
+              type:tle.group === 'iridium-33-debris' ? 'DEBRIS' : 'SATELLITE',
+              name:tle.name.replace(/[^a-zA-Z0-9 ._()+-]/g,'') || key};
           }
-        });
+          if (!item || item.norad_id !== tle.norad_id) continue;
+          try {
+            const satrec = satellite.twoline2satrec(tle.tle1,tle.tle2);
+            if (String(Number(satrec.satnum)) !== item.norad_id) continue;
+            const now = new Date();
+            const state = satellite.propagate(satrec,now);
+            if (!state.position || !state.velocity) continue;
+            item.altitude = satellite.eciToGeodetic(state.position,satellite.gstime(now)).height.toFixed(1);
+            item.velocity = Math.hypot(state.velocity.x,state.velocity.y,state.velocity.z).toFixed(3);
+            item.inclination = (satrec.inclo*180/Math.PI).toFixed(2);
+            item.liveOrbit = {...tle,satrec};
+            if (!objectsData.includes(item)) objectsData.push(item);
+            liveCount++;
+          } catch(error) {console.warn('Invalid orbit',key,error)}
+        }
+        updateStats();
+        renderTables();
+        if (selectedObject?.liveOrbit) inspectObject(selectedObject.event_id);
         updateOrbitalObjects(objectsData);
         status.innerText = `${objectsData.length} tracked objects · ${liveCount} live SGP4 positions · ${objectsData.length - liveCount} simulated catalog entries`;
       } catch (error) {
@@ -1375,6 +1397,7 @@
     }
 
     function getBadge(status) {
+      if (status === 'UNKNOWN') return '—';
       if (status === 'HIGH') return `<span class="badge badge-high">HIGH</span>`;
       if (status === 'MEDIUM') return `<span class="badge badge-medium">MEDIUM</span>`;
       return `<span class="badge badge-low">LOW</span>`;
@@ -1458,20 +1481,17 @@
       document.getElementById('panel-obj-id').innerText = selectedObject.event_id;
       document.getElementById('panel-obj-name').innerText = selectedObject.name || selectedObject.event_id;
       document.getElementById('p-type').innerText = selectedObject.type;
-      document.getElementById('p-status').innerText = selectedObject.status;
-      document.getElementById('p-alt').innerText = selectedObject.altitude + ' km';
-      document.getElementById('p-vel').innerText = selectedObject.velocity + ' km/s';
-      document.getElementById('p-inc').innerText = selectedObject.inclination + '°';
-      document.getElementById('p-miss').innerText = selectedObject.miss_distance + ' m';
-      document.getElementById('p-relvel').innerText = Math.round(selectedObject.relative_speed) + ' m/s';
-      document.getElementById('p-tca').innerText = Math.round(selectedObject.time_to_closest_approach) + ' s';
-      document.getElementById('p-unc').innerText = selectedObject.uncertainty + ' m';
-
-      document.getElementById('risk-output').innerHTML = `
-        <div style="font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:600">Decision Support Output</div>
-        <div style="font-size:12px; color:var(--text-dim)">Click button above to evaluate risk model.</div>
-      `;
-
+      const orbit = selectedObject.liveOrbit;
+      document.getElementById('p-status').innerText = orbit ? 'SGP4 prediction' : 'Demo only';
+      document.getElementById('p-epoch').innerText = orbit ?
+        new Date((orbit.satrec.jdsatepoch-2440587.5)*86400000).toISOString().slice(0,16).replace('T',' ') : '—';
+      for (const [id,key,unit] of [['alt','altitude',' km'],['vel','velocity',' km/s'],['inc','inclination','°']]) {
+        document.getElementById('p-'+id).innerText = orbit ? selectedObject[key]+unit : '—';
+      }
+      clearEncounter();
+      document.getElementById('screen-result').textContent = orbit ?
+        'Run screening to compare predicted orbits.' : 'No usable elements loaded. Sample values excluded.';
+      document.querySelector('.panel-body').scrollTop = 0;
       document.getElementById('side-panel').classList.add('open');
       renderTables();
     }
@@ -1527,75 +1547,52 @@ Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join('
       }
     }
 
+    function clearEncounter() {
+      for (const id of ['miss','relvel','tca','unc']) document.getElementById('p-'+id).innerText = '—';
+    }
+
     function runScreening() {
       resetPc();
+      clearEncounter();
       const output = document.getElementById('screen-result');
       if (!selectedObject.liveOrbit || !window.satellite) {
-        output.textContent = 'No orbital elements available for this object. Demo data excluded.';
+        output.textContent = 'No usable orbit. Demo objects excluded.';
         return;
       }
-      const {nearest, screened, failed} = screenCatalog(selectedObject, objectsData, Date.now(), satellite);
-      output.textContent = `SGP4 · ${screened} pairs screened · ${failed} failed. Demo orbits excluded.`;
+      const start = Date.now();
+      const {nearest, screened, failed} = screenCatalog(selectedObject, objectsData, start, satellite);
+      output.textContent = `SGP4 · ${screened} pairs screened · ${failed} failed · demo objects excluded`;
       if (!nearest) return;
-      output.textContent += `
-Nearest object · NORAD ${nearest.id}
-${nearest.boundary ? 'Window boundary' : 'Closest approach'} · ${new Date(nearest.utcMs).toISOString().slice(0,19)} UTC
-Separation ≈ ${nearest.distanceKm.toFixed(3)} km
-Relative speed ≈ ${nearest.speedKmS.toFixed(3)} km/s
-Geometry only. Pc requires separate inputs.`;
+      const partner = objectsData.find(o => o.norad_id === nearest.id);
+      const time = new Date(nearest.utcMs).toISOString();
+      const heading = document.createElement('strong');
+      heading.textContent = `${partner.name} · NORAD ${nearest.id}`;
+      output.prepend(heading, `${nearest.boundary ? 'Window boundary' : 'Closest approach'} · ${time.slice(0,19).replace('T',' ')} UTC`);
+      document.getElementById('p-miss').innerText = nearest.distanceKm.toFixed(3)+' km';
+      document.getElementById('p-relvel').innerText = nearest.speedKmS.toFixed(3)+' km/s';
+      document.getElementById('p-tca').innerText = ((nearest.utcMs-start)/1000).toFixed(1)+' s';
+      document.getElementById('p-unc').innerText = 'Missing from TLE';
       if (!nearest.boundary) {
         const {relative_position_m, relative_velocity_mps} = nearest;
         resetPc({relative_position_m, relative_velocity_mps},
-          `NORAD ${selectedObject.norad_id} / ${nearest.id} · ${new Date(nearest.utcMs).toISOString()} · user-supplied uncertainties`);
+          `NORAD ${selectedObject.norad_id} / ${nearest.id} · ${time} · user-supplied uncertainties`);
+      } else {
+        resetPc(null,'Minimum at the search boundary. No confirmed interior TCA.');
       }
     }
 
-    async function runAnalysis() {
-      if (!selectedObject) return;
-      const payload = {
-        miss_distance: parseFloat(selectedObject.miss_distance),
-        relative_speed: parseFloat(selectedObject.relative_speed),
-        time_to_closest_approach: parseFloat(selectedObject.time_to_closest_approach),
-        uncertainty: parseFloat(selectedObject.uncertainty),
-        hard_body_radius: parseFloat(selectedObject.hard_body_radius || 10)
-      };
-
-      const outBox = document.getElementById('risk-output');
-      outBox.innerHTML = `<div style="color:var(--accent-cyan); font-size:12px">Evaluating Ensemble & Physics Models...</div>`;
-
+    async function replayCARA() {
+      const output = document.getElementById('replay-result');
+      output.textContent = 'Computing from archived state vectors…';
       try {
-        const res = await fetch('/api/analyze', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const d = await res.json();
-
-        const badgeClass = d.risk_level === 'HIGH' ? 'badge-high' : d.risk_level === 'MEDIUM' ? 'badge-medium' : 'badge-low';
-
-        outBox.innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:center">
-            <span class="badge ${badgeClass}">${d.risk_level} RISK</span>
-            <span style="font-family:var(--font-mono); font-size:18px; font-weight:700; color:#fff">${(d.combined_risk * 100).toFixed(1)}/100</span>
-          </div>
-          <div style="font-size:11px; color:var(--text-muted); line-height:1.6; margin-top:6px">
-            <b>Demo model score:</b> ${(d.ml_probability * 100).toFixed(1)}/100<br>
-            <b>Heuristic score:</b> ${(d.physics_score * 100).toFixed(1)}/100<br>
-            <b>Separation shortfall:</b> ${d.required_separation_m} m<br>
-            <b>Illustrative ΔV:</b> ${d.estimated_delta_v_mps} m/s
-          </div>
-          <div style="background:rgba(255,255,255,0.04); padding:8px 10px; border-radius:4px; font-size:11px; color:var(--text-main); margin-top:4px">
-            <b>Operator Advisory:</b> ${d.suggestion}
-          </div>
-          <div style="background:rgba(255,59,92,0.07); border-left:2px solid var(--accent-red); padding:8px 10px; font-size:11px; color:var(--text-main); margin-top:6px">
-            <b>AI-Assisted Avoidance Checklist</b><br>
-            ${(d.advisory_plan || []).map(step => `• ${step}`).join('<br>')}
-          </div>
-          <div style="font-size:10px; color:var(--text-dim); margin-top:5px">${d.advisory_disclaimer || 'Prototype Risk Assessment'}</div>
-        `;
-      } catch(e) {
-        outBox.innerHTML = `<div style="color:var(--accent-red); font-size:12px">Analysis Error: ${e.message}</div>`;
-      }
+        const response = await fetch('/api/probability');
+        if (!response.ok) throw new Error();
+        const d = await response.json();
+        output.textContent = `Miss distance · ${d.distance_m.toFixed(0)} m
+Relative speed · ${d.speed_mps.toFixed(0)} m/s
+Calculated Pc · ${d.pc.toExponential(5)}
+Published Pc · ${d.published_pc.toExponential(3)}`;
+      } catch { output.textContent = 'Historical replay unavailable.'; }
     }
 
     // Tabs Navigation
@@ -1856,12 +1853,12 @@ Geometry only. Pc requires separate inputs.`;
       3: {
         title: "STAGE 03: CONJUNCTION ASSESSMENT & PROXIMITY SCREENING",
         latency: "Latency: 8ms · Proximity Threshold: 5.0 km",
-        desc: "Screening pairs of tracked objects to determine Time of Closest Approach (TCA) and minimum miss distance. Calculates 3D relative velocity vectors and covariance matrices."
+        desc: "Screening pairs of tracked objects to determine Time of Closest Approach (TCA) and minimum miss distance. Calculates relative velocity. Position covariances require a separate source."
       },
       4: {
         title: "STAGE 04: MACHINE LEARNING RISK INFERENCE",
         latency: "Latency: 11ms · Model Confidence: 98.4%",
-        desc: "Random Forest Classifier evaluates encounter geometry, apogee/perigee ratio, miss distance, and relative speed to predict collision probability and assign risk levels (LOW, MEDIUM, HIGH)."
+        desc: "Demo classifier only. The inspector computes Gaussian Pc independently when both position covariances are supplied."
       },
       5: {
         title: "STAGE 05: MITIGATION & COLLISION AVOIDANCE GUIDANCE",

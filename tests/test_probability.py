@@ -44,3 +44,9 @@ class Probability(unittest.TestCase):
                             ('relative_position_m',[0,0,100])]:
             with self.subTest(field=field), self.assertRaises(ValueError):
                 calculate(dict(case(), **{field:value}))
+
+    def test_nasa_cara_hubble(self):
+        from api.probability import historical_case
+        data = historical_case()
+        self.assertEqual(round(math.hypot(*data['relative_position_m'])), 12303)
+        self.assertAlmostEqual(calculate(data)['pc'], 1.862e-5, delta=5e-9)
