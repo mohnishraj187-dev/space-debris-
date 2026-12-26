@@ -15,7 +15,7 @@ class Handler(BaseHTTPRequestHandler):
             return TelemetryHandler.do_GET(self)
         if self.path == "/api/probability":
             return ProbabilityHandler.do_GET(self)
-        if self.path in ("/encounter.js", "/screen-worker.js", "/covariance.js", "/physics.js", "/priority-model.js", "/uncertainty.js", "/lifecycle.js", "/health-ui.js"):
+        if self.path in ("/encounter.js", "/screen-worker.js", "/covariance.js", "/physics.js", "/priority-model.js", "/uncertainty.js", "/lifecycle.js", "/health-ui.js", "/telemetry-view.js"):
             body = Path(__file__).with_name(self.path[1:]).read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "application/javascript")

@@ -776,6 +776,16 @@
     #telemetry-grid {display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr))}
     #telemetry-grid article {padding:16px;gap:12px}
     #telemetry-grid small,#telemetry-info {display:block;font-size:11px;color:var(--text-muted)}
+    .sensor-summary {display:flex;flex-direction:column;gap:9px;flex:1}
+    .sensor-summary p {margin:0;font-size:13px;line-height:1.5}
+    .sensor-title {font-size:17px;line-height:1.25;color:#f2f7ff}
+    .sensor-summary .health-values b {font-size:16px}
+    .sensor-note {color:var(--text-muted);border-left:2px solid var(--accent-cyan);padding-left:10px}
+    .sensor-note.caution {border-color:var(--accent-amber);color:var(--accent-amber)}
+    .sensor-chart {margin-top:auto;padding-top:6px}
+    .sensor-chart svg {display:block;width:100%;height:64px}
+    .sensor-chart select {width:100%}
+    #telemetry-grid details .health-values {margin-top:8px}
     #telemetry-grid b {color:var(--accent-cyan)}
     .telemetry-head {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
     #tab-health a {color:var(--accent-cyan)}
@@ -1150,11 +1160,16 @@
       <div>
         <div class="telemetry-head"><h2 style="font-size:18px">Spacecraft telemetry</h2>
           <span class="badge badge-sat" id="telemetry-status">Connecting to SatNOGS</span></div>
-        <p id="telemetry-info">Latest decoded readings · UTC reception times · checks every 15 min. Values may come from different passes.
+        <p id="telemetry-info">These snapshots show what each satellite reported. Voltage alone cannot tell you how much charge remains. Choose a sensor below to see its history.
           <a href="https://db.satnogs.org/about/" target="_blank" rel="noopener">SatNOGS contributors</a> · converted units ·
           <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
       </div>
       <div id="telemetry-grid" aria-live="polite">Loading public sensor readings…</div>
+      <details style="color:var(--text-muted);font-size:12px">
+        <summary>How do I read the charts?</summary>
+        <p>Each dot is a received measurement. The white dot is the latest one. Hover for the exact time and value. Gaps longer than an hour are left open. The dashboard checks every 15 minutes while this tab is visible.</p>
+        <p>Volts (V) measure electrical potential, milliamps (mA) measure current and watts (W) measure power. A change outside recent patterns is a reason to check the next reading. Only the operator can confirm a fault.</p>
+      </details>
       <div>
         <h2 style="font-size:18px">Orbital health &amp; end-of-life scenarios</h2>
         <p id="health-note">Lower scores indicate larger orbital changes. Planned maneuvers can change a healthy orbit. Battery, fuel, communications and control status require operator telemetry.</p>
@@ -1394,6 +1409,7 @@
   <script src="/priority-model.js"></script>
   <script src="/uncertainty.js"></script>
   <script src="/lifecycle.js"></script>
+  <script src="/telemetry-view.js"></script>
   <script src="/health-ui.js"></script>
   <script src="/physics.js"></script>
   <script src="/encounter.js"></script>

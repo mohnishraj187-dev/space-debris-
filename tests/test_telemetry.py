@@ -19,6 +19,13 @@ class Telemetry(unittest.TestCase):
         self.assertEqual(len(t.decode(data,now)['62394']['readings']),3)
         self.assertFalse(t.decode(data, now+32*86400000)['57175']['readings'])
 
+    def test_buckets(self):
+        now = 1800000000000
+        data = {'S62394_0':dict(status=200,frames=[dict(schema=dict(name='62394.psu_battery'),
+                data=dict(values=[[now,now-1,now-2,now-1800000],[8201,8200,8100,8000]]))])}
+        history = t.decode(data,now)['62394']['readings'][0]['history']
+        self.assertEqual(history,[[now-1800000,8],[now-1,8.2],[now,8.201]])
+
     def test_outage(self):
         with patch.object(t,'_cache',{}), patch.object(t,'query',side_effect=OSError) as fetch:
             self.assertTrue(t.telemetry()['offline'])

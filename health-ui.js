@@ -13,14 +13,14 @@ const HealthUI=(()=>{
       out.textContent=fetching?'Checking telemetry…':offline?'Telemetry service unavailable.':'No public telemetry connected for this object.';
       return;
     }
-    out.textContent='SatNOGS · '+mission.readings.map(r=>r.label+' '+r.value+' '+r.unit).join(' · ')+
+    out.textContent='Last snapshot · '+TelemetryView.explain(selected.id,mission.readings).title+
       (offline?' · cached':'')+' · See reception times above. Operational health unknown.';
   }
   function drawTelemetry() {
     const grid=get('telemetry-grid');
     grid.replaceChildren();
     const available=Object.values(missions).filter(m=>m.readings.length).length;
-    get('telemetry-status').textContent=offline?'Feed unavailable · check timestamps':available+' spacecraft reporting in 30 days';
+    get('telemetry-status').textContent=offline?'Feed unavailable · check timestamps':available+' spacecraft · latest available readings';
     if(!available) grid.textContent='No recent telemetry available. Automatic retry scheduled.';
     for(const [id,mission] of Object.entries(missions)) {
       if(!mission.readings.length) continue;
@@ -61,9 +61,14 @@ const HealthUI=(()=>{
         render();
         get('health-detail').scrollIntoView({block:'center'});
       };
-      card.append(title,values,focus);
+      const more=document.createElement('details');
+      const toggle=document.createElement('summary');
+      toggle.textContent='All sensor readings & UTC times';
+      more.append(toggle,values);
+      card.append(title,TelemetryView.summary(id,mission),more,focus);
       grid.appendChild(card);
     }
+    TelemetryView.updateAges();
     selectedTelemetry();
   }
   async function loadTelemetry() {
@@ -79,6 +84,7 @@ const HealthUI=(()=>{
     finally {fetching=false;lastCheck=Date.now();drawTelemetry()}
   }
   function checkTelemetry() {
+    TelemetryView.updateAges();
     if(!document.hidden && get('tab-health').classList.contains('active')) loadTelemetry();
   }
   setInterval(checkTelemetry,30000);

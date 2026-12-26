@@ -1,0 +1,14 @@
+const T=require('../telemetry-view.js');
+const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+const now=1700000000000;
+const v={label:'Battery voltage',value:8.144,received:now,unit:'V'};
+const a={label:'Charge current',value:2.93,received:now};
+const b={label:'Discharge current',value:86.914,received:now};
+const result=T.explain('60237',[v,a,b],now);
+check(result.detail.includes('83.984 mA')&&result.detail.includes('0.684 W'),'net power');
+check(T.explain('60237',[v,a,{...b,received:now-1}],now).title.includes('unknown'),'different times');
+check(T.explain('57175',[v],now).title.includes('unknown'),'single sensor');
+check(T.explain('62394',[{...a,label:'Current in'},{...b,label:'Current out'}],now).title.includes('out than in'),'direction');
+check(T.explain('60237',[a,b],now+90000000).stale,'stale');
+check(T.unusual({...v,history:[...Array(8).fill([now,7]),[now,8.144]]}),'unusual');
+check(!T.unusual({...v,history:[[now,7],[now,8.144]]}),'insufficient history');

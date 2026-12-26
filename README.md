@@ -47,6 +47,8 @@ Open **Orbital Health → Spacecraft telemetry** for the latest available engine
 
 [api/telemetry.py](api/telemetry.py) uses fixed queries against the public SatNOGS dashboards. The visible tab checks about every 15 minutes. Each channel shows its own UTC reception time. The query looks back 30 days, highlights readings older than 24 hours and preserves available cached readings during outages. Receiver gaps do not imply a failed spacecraft. The readings are independent of the orbital index and propulsion assumptions. Mission telemetry limits, state of charge, remaining fuel and command availability cannot be established from these samples.
 
+The cards compare currents only at identical reception timestamps. GRBBeta net battery power is estimated as the magnitude of net current in amperes times the corresponding voltage. CroCube reports power-unit flow. CubeBel-2 reports a single cell current without a verified charging direction. Charts retain the last sample per 15-minute UTC bucket (up to 48 buckets from 256 recent samples). Each chart has its own range. With at least eight previous buckets, the latest reading is highlighted if it differs from their median by more than both six median absolute deviations and a display threshold of 0.1 V, 25 mA or 3 °C. These are descriptive flags, not mission safety limits.
+
 Data from [SatNOGS contributors](https://db.satnogs.org/about/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Displayed data are selected, converted to engineering units using the linked dashboard mappings, and rounded. Adapted readings retain the same license.
 
 ## Orbital Health and disposal comparisons
@@ -119,6 +121,7 @@ node tests/covariance.test.js
 node tests/physics.test.js
 node tests/uncertainty.test.js
 node tests/lifecycle.test.js
+node tests/telemetry-view.test.js
 ```
 
 ## Experimental AI review priority

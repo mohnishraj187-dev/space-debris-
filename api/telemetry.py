@@ -40,8 +40,8 @@ def query():
     for ref, number, (field, *_) in channels():
         queries.append(dict(refId=ref, datasource=dict(type='influxdb',uid='000000001'),
                             rawQuery=True, resultFormat='time_series', intervalMs=60000,
-                            maxDataPoints=5, query=f'SELECT "{field}" FROM "{number}" '
-                            'WHERE $timeFilter ORDER BY time DESC LIMIT 5'))
+                            maxDataPoints=256, query=f'SELECT "{field}" FROM "{number}" '
+                            'WHERE $timeFilter ORDER BY time DESC LIMIT 256'))
     body = json.dumps({'from':'now-30d','to':'now','queries':queries}).encode()
     req = Request(URL+'/api/ds/query', body, {'Content-Type':'application/json',
                                             'User-Agent':'Space-Debris-Dashboard/1.0'})
@@ -67,9 +67,14 @@ def decode(results, now):
                         and type(value) in (int,float) and math.isfinite(value)):
                     samples.append((stamp,value))
         if samples:
-            stamp,raw = max(samples,key=lambda pair:pair[0])
+            # Keep the last observation per UTC quarter-hour. Never interpolate gaps.
+            buckets = {}
+            for stamp,raw in sorted(samples):
+                buckets[stamp//900000] = [stamp,round(raw*scale+offset,3)]
+            history = list(buckets.values())[-48:]
+            stamp,value = history[-1]
             missions[number]['readings'].append(dict(label=label,unit=unit,
-                value=round(raw*scale+offset,3),received=stamp))
+                value=value,received=stamp,history=history))
     return missions
 
 
