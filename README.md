@@ -41,6 +41,16 @@ Open **Inspect → Orbital elements & energy** for the instantaneous two-body el
 
 The Processing Pipeline tab checks Satellite.js against Vallado verification case 00005 at +360 minutes using the [verification TLE](https://github.com/brandon-rhodes/python-sgp4/blob/master/sgp4/SGP4-VER.TLE) and [reference states](https://github.com/brandon-rhodes/python-sgp4/blob/master/sgp4/tcppver.out). A pass checks implementation agreement for this state only. It gives no estimate of tracking accuracy.
 
+## Orbital Health and disposal comparisons
+
+Open **Orbital Health** to sort satellites by increasing orbital stability. Debris is excluded. Switch to **Synthetic examples** to explore the interface while history accumulates. The index measures variations in the mean semi-major axis derived from SGP4 mean motion. Battery status, fuel, mission intent, communications and attitude control cannot be inferred from these changes.
+
+[Lifecycle calculations](lifecycle.js) require six distinct nonfuture epochs spanning at least three days, with the last no older than three days. Unknowns appear last. The trend is the median pairwise slope in km/day. Scatter is the median absolute residual in km around the line with that slope and median intercept. The index starts at 100 and subtracts up to 65 points for absolute trend (saturated at 0.5 km/day) and up to 35 for scatter (saturated at 1 km). A latest residual above both 0.5 km and six times the scatter is flagged separately. These are uncalibrated display choices. A controlled reboost can reduce the score.
+
+Select a row to compare passive monitoring, external servicing, raising the orbit, lowering LEO perigee to 120 km, near-GEO retirement or the theoretical parabolic escape threshold. The rule-based guidance uses the orbit, history and **assumed** control state. Example mass, propellant, thrust and specific impulse reset when selecting another satellite. The simulator compares a coplanar circular orbit at the mean semi-major axis using vis-viva, half-ellipse time, the ideal rocket equation and constant thrust. It rejects eccentricity above 0.02. Lowering uses one impulse. Circular transfers use two. The illustrative retirement target is 350 km above a nominal 42,164 km GEO radius.
+
+Apsidal coast time excludes atmospheric flight. The simulator does not predict orbital lifetime, landing sites, command timing, post-transfer conjunctions or regulatory compliance. Neither a trend nor an ideal fuel budget determines whether disposal is appropriate.
+
 ## Collision probability and examples
 
 TLEs alone provide no position covariance. For an interior closest approach, the inspector accepts both objects’ TEME position covariance matrices at that time (m²) and the sum of their hard-body radii (m). [api/probability.py](api/probability.py) projects independent Gaussian errors onto the encounter plane and integrates over the collision disk. This approximation assumes a short encounter with nearly straight relative motion.
@@ -100,6 +110,7 @@ node tests/encounter.test.js
 node tests/covariance.test.js
 node tests/physics.test.js
 node tests/uncertainty.test.js
+node tests/lifecycle.test.js
 ```
 
 ## Experimental AI review priority

@@ -122,13 +122,13 @@
       animation: pulse 2s infinite;
     }
 
-    nav {
+    nav {overflow-x:auto;white-space:nowrap;
       display: flex;
       gap: 24px;
       height: 44px;
       align-items: center;
     }
-    .nav-tab {
+    .nav-tab {flex-shrink:0;
       background: none;
       border: none;
       color: var(--text-muted);
@@ -772,6 +772,28 @@
       0%, 100% { opacity: 1; }
       50% { opacity: 0.3; }
     }
+    #tab-health {font-size:13px;line-height:1.6}
+    .health-layout {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(370px,1fr);gap:18px;align-items:start}
+    .health-layout .table-section {min-width:0}
+    .health-layout .table-container {max-height:660px;overflow:auto}
+    .health-layout th {position:sticky;top:0;background:#111c30;z-index:1}
+    .health-layout td,.health-layout th {padding:12px 10px}
+    .health-layout .table-toolbar {flex-wrap:wrap;gap:8px}
+    .health-layout .search-input {min-width:0;width:100%}
+    .health-layout .obj-id {font-size:11px}
+    .health-layout small,#health-note {display:block;color:var(--text-muted);font-size:12px}
+    #health-detail {padding:18px;gap:12px}
+    #health-detail h3 {font-size:16px}
+    #health-detail .select-filter {width:100%;margin-top:4px}
+    #health-detail label {display:block;min-width:0;font-size:12px;color:var(--text-muted)}
+    .health-inputs,.health-values {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .health-values {padding:12px;background:var(--bg-main,#080e1a);border-radius:6px}
+    .health-values b {font-family:var(--font-mono);font-size:13px}
+    .health-callout {border-left:2px solid var(--accent-cyan);padding:8px 12px;background:rgba(0,229,255,.04)}
+    #health-plot svg {display:block;width:100%;height:70px}
+    .health-layout summary,#tab-health summary {color:var(--accent-cyan);cursor:pointer}
+    .health-layout button:focus-visible {outline:2px solid var(--accent-cyan)}
+    @media(max-width:1050px){.health-layout {grid-template-columns:1fr}.health-layout .table-container {max-height:340px}}
   </style>
 </head>
 <body>
@@ -805,6 +827,7 @@
       <button class="nav-tab" onclick="switchTab('pipeline', this)">Processing Pipeline</button>
       <button class="nav-tab" onclick="switchTab('objects', this)">Tracked Objects</button>
       <button class="nav-tab" onclick="switchTab('orbital', this)">Orbital View</button>
+      <button class="nav-tab" onclick="switchTab('health', this)">Orbital Health</button>
       <button class="nav-tab" onclick="switchTab('roadmap', this)">Development Roadmap</button>
       <button class="nav-tab locked-tab" onclick="showLockedModal('Conjunction Analysis Module (CAM)')">
         Conjunction Risk <span class="locked-tag">Locked</span>
@@ -1117,6 +1140,62 @@
       </div>
     </div>
 
+    <div id="tab-health" class="tab-content">
+      <div>
+        <h2 style="font-size:18px">Orbital health &amp; end-of-life scenarios</h2>
+        <p id="health-note">Lower scores indicate larger orbital changes. Planned maneuvers can change a healthy orbit. Battery, fuel, communications and control status require operator telemetry.</p>
+      </div>
+      <div class="health-layout">
+        <section class="table-section">
+          <div class="table-toolbar">
+            <strong id="health-count">Loading satellite history…</strong>
+            <select class="select-filter" id="health-source" aria-label="Health data source">
+              <option value="catalog">Satellite catalog</option>
+              <option value="example">Synthetic examples</option>
+            </select>
+          </div>
+          <div style="padding:0 14px 14px"><input id="health-search" class="search-input" placeholder="Search satellites by name or NORAD number" aria-label="Search health table"></div>
+          <div class="table-container">
+            <table><thead><tr><th>Satellite</th><th>Index ↑</th><th>km/day</th><th>Epochs</th><th>Review</th></tr></thead>
+              <tbody id="health-rows"></tbody></table>
+          </div>
+          <details style="padding:14px"><summary>How is the index calculated?</summary>
+            <p>Six distinct epochs spanning at least 72 hours are required. The latest must be within 72 hours. Unknown scores sort last. For each mean semi-major axis series, we take the median slope across epoch pairs and median absolute deviation from the fitted line.</p>
+            <p>Start at 100. Subtract up to 65 points for absolute drift, capped at 0.5 km/day, and up to 35 for scatter, capped at 1 km. A latest residual above both 0.5 km and six times the scatter triggers a separate flag. These are illustrative thresholds, not failure probabilities.</p>
+          </details>
+        </section>
+        <section id="health-detail" class="table-section">
+          <div id="health-title">Select a satellite</div>
+          <div id="health-plot"></div>
+          <div id="health-metrics" class="health-values"></div>
+          <div id="health-advice" class="health-callout"></div>
+          <h3>Disposal simulator <span class="badge badge-medium">Educational</span></h3>
+          <small>Example inputs only. Compare ideal orbits without issuing commands. Changing satellite resets the assumptions.</small>
+          <form id="life-form">
+            <label>Assumed spacecraft control<select id="life-control" class="select-filter">
+              <option value="unknown">Unknown · no telemetry</option><option value="yes">Control and propulsion available</option>
+              <option value="no">Unresponsive or no propulsion</option></select></label>
+            <label style="margin:10px 0">Scenario<select id="life-mode" class="select-filter">
+              <option value="monitor">Monitor / passive drift</option><option value="raise">Raise circular orbit</option>
+              <option value="lower">Lower perigee to 120 km · LEO</option><option value="retire">Retirement orbit · near GEO</option>
+              <option value="escape">Earth escape · comparison only</option><option value="external">External removal review</option>
+            </select></label>
+            <div id="life-assumptions" hidden>
+              <div class="health-inputs">
+                <label>Wet mass (kg)<input class="search-input" name="mass" required type="number" min="0.01" step="any" value="500"></label>
+                <label>Available propellant (kg)<input class="search-input" name="propellant" required type="number" min="0" step="any" value="50"></label>
+                <label>Specific impulse (s)<input class="search-input" name="isp" required type="number" min="1" step="any" value="300"></label>
+                <label>Thrust (N)<input class="search-input" name="thrust" required type="number" min="0.001" step="any" value="200"></label>
+                <div id="life-raise"><label>Raise by (km)<input class="search-input" name="raise" type="number" min="0.01" max="5000" step="any" value="50"></label></div>
+              </div>
+            </div>
+          </form>
+          <div id="life-results" aria-live="polite"></div>
+          <small>Two-body, coplanar, impulsive approximation. No launch window, atmospheric flight, fragment footprint or post-transfer collision screening. Requires independent mission analysis.</small>
+        </section>
+      </div>
+    </div>
+
     <!-- DEVELOPMENT ROADMAP TAB -->
     <div id="tab-roadmap" class="tab-content">
       <div style="display:flex; flex-direction:column; gap:8px">
@@ -1299,6 +1378,8 @@
   <!-- SGP4 propagator for public TLE data -->
   <script src="/priority-model.js"></script>
   <script src="/uncertainty.js"></script>
+  <script src="/lifecycle.js"></script>
+  <script src="/health-ui.js"></script>
   <script src="/physics.js"></script>
   <script src="/encounter.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
@@ -1409,6 +1490,7 @@
       document.getElementById('stat-sats').innerText = objectsData.filter(o => o.type === 'SATELLITE').length;
       document.getElementById('stat-risks').innerText = Math.max(0,objectsData.length-1);
       renderTables();
+      HealthUI.refresh(objectsData);
       updateOrbitalObjects(objectsData);
     }
     for (const id of ["overview-table-body","full-table-body"]) document.getElementById(id).innerHTML = '<tr><td colspan="8">Loading CelesTrak orbits…</td></tr>';
@@ -1614,7 +1696,7 @@ Latitude ${(g.latitude*180/Math.PI).toFixed(3)}° · Longitude ${(g.longitude*18
       try {
         const count=Uncertainty.importHistory(await file.text(),objectsData,satellite);
         status.textContent=count?'History matched '+count+' catalog objects.':'No usable records. Check IDs, epochs and TLE checksums.';
-        if(count) useAutomatic();
+        if(count) { HealthUI.refresh(objectsData); useAutomatic(); }
       } catch {status.textContent='Could not read TLE file.';}
     };
     function displayAssessment(pass,start,failed,partner) {
