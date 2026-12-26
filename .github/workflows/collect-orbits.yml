@@ -1,0 +1,42 @@
+name: Collect orbital history
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/collect-orbits.yml
+      - tools/collect_orbits.py
+permissions:
+  contents: write
+concurrency:
+  group: public-tle-history
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test archive handling
+        run: python3 -m unittest discover -s tests -p test_history.py
+      - name: Append verified public elements to the data branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/history.json"
+          parents=()
+          if [[ -n "$(git ls-remote --heads origin refs/heads/tle-history)" ]]; then
+            git fetch --depth=1 origin refs/heads/tle-history
+            git show FETCH_HEAD:history.json > "$archive"
+            parents=(-p FETCH_HEAD)
+          fi
+          python3 -m tools.collect_orbits "$archive"
+          blob=$(git hash-object -w "$archive")
+          tree=$(printf '100644 blob %s\thistory.json\n' "$blob" | git mktree)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          commit=$(git commit-tree "$tree" "${parents[@]}" -m "Refresh public orbital history [skip ci]")
+          git push origin "$commit:refs/heads/tle-history"
