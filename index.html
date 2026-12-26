@@ -1569,7 +1569,7 @@ Latitude ${(g.latitude*180/Math.PI).toFixed(3)}° · Longitude ${(g.longitude*18
 
     function samplingReport(input) {
       const m=monteCarlo(input);
-      const fmt=x=>x.toPrecision(4);
+      const fmt=x=>Number((100*x).toPrecision(4))+'%';
       return `Monte Carlo · ${m.hits.toLocaleString()} / 100,000 hits
 95% Wilson interval · ${fmt(m.low)} to ${fmt(m.high)}`+
         (m.hits===0?'\nNo hits. Rare events may be below the sampling resolution.':'');
