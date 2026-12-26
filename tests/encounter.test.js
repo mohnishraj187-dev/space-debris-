@@ -24,3 +24,8 @@ const catalog = [target, object('1', origin), {}, object(2, pass),
 const screened = screenCatalog(target, catalog, 0, {propagate: (fn, date) => fn(+date)});
 check(screened.screened === 2 && screened.failed === 1, 'coverage');
 check(screened.nearest.id === '2', 'nearest valid unique object');
+const wave = t => ({position:{x:Math.cos(t/10000),y:1,z:0},
+                    velocity:{x:-Math.sin(t/10000)/10,y:0,z:0}});
+const multi = closestApproach(origin,wave,0,100000);
+check(multi.passes.length===3,'three interior minima');
+check(Math.abs(multi.passes[1].utcMs-47124)<=1,'second pass time');

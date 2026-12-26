@@ -23,30 +23,55 @@ function closestApproach(first, second, start, duration = 86400000, step = 30000
   function consider(point) {
     if (point.distance < best.distance) best = point;
   }
+  const passes = [];
+  function examine(left,right) {
+    const span = right.t-left.t;
+    // Subdivide near passes and intervals with significant relative curvature.
+    const change = Math.hypot(...right.v.map((x,i)=>x-left.v[i]));
+    const travel = Math.max(left.speed,right.speed)*span/1000;
+    if (span>2000 && (Math.min(left.distance,right.distance)<travel ||
+        change>0.15*Math.max(left.speed,right.speed,0.001))) {
+      const mid = sample(left.t+Math.floor(span/2));
+      consider(mid);
+      examine(left,mid);
+      examine(mid,right);
+      return;
+    }
+    if (left.slope >= 0 || right.slope < 0) return;
+    let lo=left.t,hi=right.t;
+    while(hi-lo>3) {
+      const third=Math.floor((hi-lo)/3);
+      const a=sample(lo+third),b=sample(hi-third);
+      if(a.distance<=b.distance) hi=b.t;
+      else lo=a.t;
+    }
+    let point=sample(lo);
+    for(let t=lo+1;t<=hi;t++) {
+      const trial=sample(t);
+      if(trial.distance<point.distance) point=trial;
+    }
+    consider(point);
+    if(point.t>start && point.t<end) passes.push(point);
+  }
   while (left.t < end) {
     const right = sample(Math.min(end, left.t + step));
     consider(right);
-    if (left.slope < 0 && right.slope >= 0) {
-      let lo = left.t, hi = right.t;
-      while (hi - lo > 3) {
-        const third = Math.floor((hi - lo) / 3);
-        const a = sample(lo + third), b = sample(hi - third);
-        if (a.distance <= b.distance) hi = b.t;
-        else lo = a.t;
-      }
-      for (let t = lo; t <= hi; t++) consider(sample(t));
-    }
-    left = right;
+    examine(left,right);
+    left=right;
   }
-  return {utcMs: best.t, distanceKm: best.distance, speedKmS: best.speed,
-          relative_position_m: best.r.map(x => x * 1000),
-          relative_velocity_mps: best.v.map(x => x * 1000),
-          boundary: best.t === start || best.t === end};
+  const describe = point => ({
+    utcMs:point.t,distanceKm:point.distance,speedKmS:point.speed,
+    relative_position_m:point.r.map(x=>x*1000),
+    relative_velocity_mps:point.v.map(x=>x*1000),
+    boundary:point.t===start || point.t===end
+  });
+  return {...describe(best),passes:passes.map(describe)};
 }
 
 function screenCatalog(target, catalog, start, sgp4, progress = () => {}) {
   const state = object => t => sgp4.propagate(object.liveOrbit.satrec, new Date(t));
   const seen = new Set([String(target.norad_id)]);
+  const encounters = [];
   let nearest = null, screened = 0, failed = 0;
   if (target.norad_id && target.liveOrbit) {
     for (const other of catalog) {
@@ -54,7 +79,8 @@ function screenCatalog(target, catalog, start, sgp4, progress = () => {}) {
       if (!other.liveOrbit || !other.norad_id || seen.has(id)) continue;
       seen.add(id);
       try {
-        const result = closestApproach(state(target), state(other), start);
+        const {passes,...result} = closestApproach(state(target), state(other), start);
+        for(const pass of passes) encounters.push({...pass,id});
         screened++;
         if (!nearest || result.distanceKm < nearest.distanceKm)
           nearest = {...result, id};
@@ -65,7 +91,8 @@ function screenCatalog(target, catalog, start, sgp4, progress = () => {}) {
       progress(screened + failed);
     }
   }
-  return {nearest, screened, failed};
+  encounters.sort((a,b)=>a.distanceKm-b.distanceKm);
+  return {nearest, screened, failed, encounters};
 }
 
 if (typeof module !== 'undefined') module.exports = {closestApproach, screenCatalog};

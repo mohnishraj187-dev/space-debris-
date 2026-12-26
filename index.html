@@ -499,6 +499,10 @@
       font-size: 20px;
       cursor: pointer;
     }
+    #orbit-math {font-size:12px;line-height:1.65}
+    #orbit-math .detail-grid {margin-top:10px}
+    #epoch-age, #geo, #pc-result, #example-result {white-space:pre-line;font-size:12px;line-height:1.6}
+    #pass-picker {max-width:100%;width:100%}
     .panel-body > * {flex-shrink:0}
     #screen-result {border-left:3px solid var(--accent-cyan); color:var(--text-muted)}
     #screen-result strong {font-size:14px;color:var(--accent-cyan)}
@@ -792,7 +796,7 @@
         <div class="utc-clock" id="utc-clock">UTC 00:00:00</div>
         <div class="proto-badge" style="background: rgba(0, 229, 255, 0.1); color: var(--accent-cyan); border-color: rgba(0, 229, 255, 0.3);">
           <span class="dot" style="background: var(--accent-cyan); box-shadow: 0 0 8px var(--accent-cyan);"></span>
-          OPERATIONAL MONITORING PIPELINE
+          ORBITAL MONITORING PROTOTYPE
         </div>
       </div>
     </div>
@@ -853,11 +857,11 @@
           </div>
           <div class="pipeline-controls">
             <span class="node-status" id="pipeline-overall-status">
-              <span class="status-dot"></span> PIPELINE ACTIVE
+              <span class="status-dot"></span> WORKFLOW
             </span>
             <button class="btn-sim" onclick="runPipelineSimulation()">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-              Run Pipeline Simulation
+              Walk through stages
             </button>
           </div>
         </div>
@@ -866,52 +870,50 @@
           <!-- Stage 1 -->
           <div class="pipeline-node active-stage" id="pipe-stage-1" onclick="selectPipelineStage(1)">
             <div class="node-num">STAGE 01</div>
-            <div class="node-title">Data Ingestion</div>
-            <div class="node-sub">Space-Track TLE Radar & Optical Feeds</div>
-            <div class="node-status"><span class="status-dot"></span> LIVE FEED</div>
+            <div class="node-title"></div>
+            <div class="node-sub"></div>
+            <div class="node-status"></div>
           </div>
 
           <!-- Stage 2 -->
           <div class="pipeline-node" id="pipe-stage-2" onclick="selectPipelineStage(2)">
             <div class="node-num">STAGE 02</div>
-            <div class="node-title">Orbit Propagation</div>
-            <div class="node-sub">SGP4 Numerical State Vector Calculation</div>
-            <div class="node-status"><span class="status-dot"></span> PROPAGATING</div>
+            <div class="node-title"></div>
+            <div class="node-sub"></div>
+            <div class="node-status"></div>
           </div>
 
           <!-- Stage 3 -->
           <div class="pipeline-node" id="pipe-stage-3" onclick="selectPipelineStage(3)">
             <div class="node-num">STAGE 03</div>
-            <div class="node-title">Conjunction Screening</div>
-            <div class="node-sub">3D Proximity & Miss Distance Filtering</div>
-            <div class="node-status"><span class="status-dot"></span> SCANNING</div>
+            <div class="node-title"></div>
+            <div class="node-sub"></div>
+            <div class="node-status"></div>
           </div>
 
           <!-- Stage 4 -->
           <div class="pipeline-node" id="pipe-stage-4" onclick="selectPipelineStage(4)">
             <div class="node-num">STAGE 04</div>
-            <div class="node-title">ML Risk Inference</div>
-            <div class="node-sub">Random Forest Encounter Classifier</div>
-            <div class="node-status"><span class="status-dot"></span> EVALUATING</div>
+            <div class="node-title"></div>
+            <div class="node-sub"></div>
+            <div class="node-status"></div>
           </div>
 
           <!-- Stage 5 -->
           <div class="pipeline-node" id="pipe-stage-5" onclick="selectPipelineStage(5)">
             <div class="node-num">STAGE 05</div>
-            <div class="node-title">Mitigation & Advisory</div>
-            <div class="node-sub">Collision Avoidance Maneuver Planner</div>
-            <div class="node-status"><span class="status-dot"></span> ADVISORY READY</div>
+            <div class="node-title"></div>
+            <div class="node-sub"></div>
+            <div class="node-status"></div>
           </div>
         </div>
 
         <div class="pipeline-details-panel visible" id="pipeline-details-panel">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px">
-            <div id="pipe-detail-title" style="font-weight:700; color:var(--accent-cyan); font-size:13px">STAGE 01: TELEMETRY & TLE DATA INGESTION</div>
-            <span id="pipe-detail-latency" style="font-family:var(--font-mono); font-size:11px; color:var(--text-muted)">Latency: 14ms · Throughput: 120 msg/sec</span>
+            <div id="pipe-detail-title" style="font-weight:700; color:var(--accent-cyan); font-size:13px"></div>
+            <span id="pipe-detail-latency" style="color:var(--text-muted);font-size:11px"></span>
           </div>
-          <div id="pipe-detail-desc" style="color:var(--text-main); font-size:12px; line-height:1.4">
-            Ingesting radar tracking data, optical sensor passes, and NORAD Two-Line Element (TLE) satellite catalogs. Standardizing raw ephemeris state vectors for orbit determination.
-          </div>
+          <div id="pipe-detail-desc" style="font-size:13px"></div>
         </div>
       </div>
 
@@ -1049,7 +1051,7 @@
       <div class="viz-card">
         <div class="card-header">
           <div class="card-title">Expanded 3D Space Situational Awareness View</div>
-          <span class="badge badge-sat">Interactive View</span>
+          <span class="badge badge-sat">Drag to rotate · Scroll to zoom</span>
         </div>
         <div id="expanded-scene-container" style="height: 600px; width: 100%; position: relative;">
           <!-- Cloned Scene Canvas placement -->
@@ -1063,68 +1065,53 @@
         <div class="pipeline-header">
           <div>
             <h2 style="font-size:18px; font-weight:700; color:#fff">END-TO-END SPACE DEBRIS PROCESSING PIPELINE</h2>
-            <p style="color:var(--text-muted); font-size:12px; margin-top:4px">Full architectural workflow mapping data ingestion, propagation, proximity analysis, ML scoring, and decision support.</p>
+            <p style="color:var(--text-muted); font-size:12px; margin-top:4px">Select a stage to explore the calculation. Scan metrics update after inspecting an object.</p>
           </div>
           <button class="btn-sim" onclick="runPipelineSimulation()">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-            Execute Full Pipeline Simulation
+            Walk through stages
           </button>
         </div>
 
         <div class="pipeline-container" style="margin-top:20px">
           <div class="pipeline-node active-stage" onclick="selectPipelineStage(1)">
             <div class="node-num">STAGE 01</div>
-            <div class="node-title">1. Data Ingestion & Parser</div>
-            <div class="node-sub">Real-time TLE sync & orbital state parsing</div>
-            <div class="node-status"><span class="status-dot"></span> OPERATIONAL (100%)</div>
+            <div class="node-title"></div>
+            <div class="node-sub"></div>
+            <div class="node-status"></div>
           </div>
           <div class="pipeline-node" onclick="selectPipelineStage(2)">
             <div class="node-num">STAGE 02</div>
-            <div class="node-title">2. Orbit Propagation</div>
-            <div class="node-sub">SGP4 perturbation model & position vectors</div>
-            <div class="node-status"><span class="status-dot"></span> ACTIVE SGP4</div>
+            <div class="node-title"></div>
+            <div class="node-sub"></div>
+            <div class="node-status"></div>
           </div>
           <div class="pipeline-node" onclick="selectPipelineStage(3)">
             <div class="node-num">STAGE 03</div>
-            <div class="node-title">3. Conjunction Assessment</div>
-            <div class="node-sub">Close approach distance & TCA screening</div>
-            <div class="node-status"><span class="status-dot"></span> ACTIVE SCREENING</div>
+            <div class="node-title"></div>
+            <div class="node-sub"></div>
+            <div class="node-status"></div>
           </div>
           <div class="pipeline-node" onclick="selectPipelineStage(4)">
             <div class="node-num">STAGE 04</div>
-            <div class="node-title">4. ML Risk Model</div>
-            <div class="node-sub">Random Forest ensemble collision probability</div>
-            <div class="node-status"><span class="status-dot"></span> INFERENCE ONLINE</div>
+            <div class="node-title"></div>
+            <div class="node-sub"></div>
+            <div class="node-status"></div>
           </div>
           <div class="pipeline-node" onclick="selectPipelineStage(5)">
             <div class="node-num">STAGE 05</div>
-            <div class="node-title">5. Avoidance Guidance</div>
-            <div class="node-sub">Automated delta-v maneuver recommendation</div>
-            <div class="node-status"><span class="status-dot"></span> MITIGATION READY</div>
+            <div class="node-title"></div>
+            <div class="node-sub"></div>
+            <div class="node-status"></div>
           </div>
         </div>
 
-        <div class="stats-grid" style="margin-top:24px; grid-template-columns: repeat(4, 1fr);">
-          <div class="stat-card">
-            <div class="stat-label">Pipeline Status</div>
-            <div class="stat-value" style="color:var(--accent-green)">ONLINE</div>
-            <div class="stat-sub">Zero Ingestion Backlog</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Model Precision</div>
-            <div class="stat-value" style="color:var(--accent-cyan)">98.4%</div>
-            <div class="stat-sub">Ensemble Physics-ML Score</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Avg Pipeline Latency</div>
-            <div class="stat-value">18.5 ms</div>
-            <div class="stat-sub">Sub-second Alert Trigger</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Catalog Synchronized</div>
-            <div class="stat-value" id="catalog-count">—</div>
-            <div class="stat-sub">Usable SGP4 objects</div>
-          </div>
+        <div id="stage-description" style="font-size:13px;line-height:1.6;margin:16px 0"></div>
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-label">SGP4 reference</div><div class="stat-value" id="sgp-check">—</div><div class="stat-sub">Vallado 00005 · +360 min</div></div>
+          <div class="stat-card"><div class="stat-label">Last scan · pairs</div><div class="stat-value" id="last-scan">—</div><div class="stat-sub" id="last-target">Select an object to scan</div></div>
+          <div class="stat-card"><div class="stat-label">Scan duration</div><div class="stat-value" id="last-runtime">—</div><div class="stat-sub">Including worker startup</div></div>
+          <div class="stat-card"><div class="stat-label">Catalog</div><div class="stat-value" id="catalog-count">—</div><div class="stat-sub">Usable SGP4 objects</div></div>
         </div>
       </div>
     </div>
@@ -1134,7 +1121,7 @@
       <div style="display:flex; flex-direction:column; gap:8px">
         <h2 style="font-size:18px; font-weight:700; color:#fff">SYSTEM DEVELOPMENT ROADMAP</h2>
         <p style="color:var(--text-muted); font-size:13px">
-          The Space Debris Operational Pipeline integrates real-time tracking, orbital mechanics, machine learning risk models, and collision mitigation decision support.
+          The inspector screens one object against the catalog. Catalog-wide assessments and avoidance planning remain separate future modules.
         </p>
       </div>
 
@@ -1154,41 +1141,31 @@
         <div class="roadmap-card implemented">
           <span class="roadmap-status status-impl">✓ IMPLEMENTED</span>
           <h3 style="font-size:14px; font-weight:600; color:#fff">3D Orbit Visualization</h3>
-          <p style="font-size:12px; color:var(--text-muted)">Three.js dynamic orbital view showcasing Earth, parametric orbital planes, and animated object trajectories.</p>
+          <p style="font-size:12px; color:var(--text-muted)">Three.js dynamic orbital view showcasing Earth, sidereal Earth rotation, and animated object trajectories.</p>
         </div>
 
         <div class="roadmap-card implemented">
           <span class="roadmap-status status-impl">✓ IMPLEMENTED</span>
-          <h3 style="font-size:14px; font-weight:600; color:#fff">ML Risk Score & Pipeline</h3>
-          <p style="font-size:12px; color:var(--text-muted)">Random Forest ensemble model combined with physics proximity metrics to produce advisory risk levels.</p>
+          <h3 style="font-size:14px; font-weight:600; color:#fff">Probability and uncertainty</h3>
+          <p style="font-size:12px; color:var(--text-muted)">Covariance propagation, Gaussian probability and Monte Carlo checks with user inputs.</p>
         </div>
 
-        <div class="roadmap-card locked" onclick="showLockedModal('Real-Time TLE Integration')">
-          <span class="roadmap-status status-lock">🔒 80% FUTURE PHASE</span>
-          <h3 style="font-size:14px; font-weight:600; color:#fff">Real-Time TLE Synchronization</h3>
-          <p style="font-size:12px; color:var(--text-muted)">Direct live feed integration with Space-Track.org API and NORAD Two-Line Element catalogs. (Coming Soon)</p>
-        </div>
-
-        <div class="roadmap-card locked" onclick="showLockedModal('SGP4 Orbit Propagation')">
-          <span class="roadmap-status status-lock">🔒 80% FUTURE PHASE</span>
-          <h3 style="font-size:14px; font-weight:600; color:#fff">SGP4 Orbital Propagation</h3>
-          <p style="font-size:12px; color:var(--text-muted)">High-precision numerical orbit propagation including solar radiation pressure and zonal harmonics. (Coming Soon)</p>
-        </div>
-
+        <div class="roadmap-card implemented"><span class="roadmap-status status-impl">✓ IMPLEMENTED</span><h3>SGP4 and ground position</h3><p>UTC-based orbit propagation, Earth rotation and geographic coordinates.</p></div>
+        <div class="roadmap-card implemented"><span class="roadmap-status status-impl">✓ IMPLEMENTED</span><h3>Encounter screening</h3><p>Repeat passes, 24-hour scan and adaptive refinement for one selected object.</p></div>
         <div class="roadmap-card locked" onclick="showLockedModal('AI Debris Classification')">
-          <span class="roadmap-status status-lock">🔒 80% FUTURE PHASE</span>
+          <span class="roadmap-status status-lock">🔒 FUTURE PHASE</span>
           <h3 style="font-size:14px; font-weight:600; color:#fff">AI Debris Classification</h3>
           <p style="font-size:12px; color:var(--text-muted)">Deep neural networks for optical/radar signature classification and fragment origin determination. (Coming Soon)</p>
         </div>
 
         <div class="roadmap-card locked" onclick="showLockedModal('Full Conjunction Assessment (CAM)')">
-          <span class="roadmap-status status-lock">🔒 80% FUTURE PHASE</span>
+          <span class="roadmap-status status-lock">🔒 FUTURE PHASE</span>
           <h3 style="font-size:14px; font-weight:600; color:#fff">Full Conjunction Assessment</h3>
-          <p style="font-size:12px; color:var(--text-muted)">3D covariance ellipsoid propagation and Foster-1992 collision probability algorithms. (Coming Soon)</p>
+          <p style="font-size:12px; color:var(--text-muted)">Catalog-wide screening and ranked encounters across all unique pairs.</p>
         </div>
 
         <div class="roadmap-card locked" onclick="showLockedModal('Autonomous Collision Avoidance')">
-          <span class="roadmap-status status-lock">🔒 80% FUTURE PHASE</span>
+          <span class="roadmap-status status-lock">🔒 FUTURE PHASE</span>
           <h3 style="font-size:14px; font-weight:600; color:#fff">Autonomous Maneuver Planning</h3>
           <p style="font-size:12px; color:var(--text-muted)">Optimal impulsive/low-thrust maneuver calculation with fuel budget and ground station pass constraints. (Coming Soon)</p>
         </div>
@@ -1219,6 +1196,14 @@
         </div>
       </div>
 
+      <div id="epoch-age"></div>
+      <div id="geo"></div>
+      <details id="orbit-math" class="risk-box">
+        <summary style="cursor:pointer">Orbital elements &amp; energy</summary>
+        <p>Instantaneous two-body estimates · TEME. Altitudes use a mean Earth radius of 6,371 km. Undefined angles appear as —.</p>
+        <div class="detail-grid" id="element-grid"></div>
+      </details>
+
       <div class="detail-group">
         <div class="detail-title">Predicted encounter · 24 h</div>
         <div class="detail-grid">
@@ -1232,6 +1217,7 @@
       <button class="btn-action" style="width:100%; padding:10px" onclick="runScreening()">RESCAN · NEXT 24 H</button>
       <div class="risk-box" id="screen-result" role="status" style="white-space:pre-line;font-size:12px;line-height:1.6"></div>
 
+      <select hidden id="pass-picker" aria-label="Closest passes ranked by distance" class="select-filter"></select>
       <details class="risk-box" id="pc-panel">
         <summary style="cursor:pointer">Collision probability · 2D Gaussian</summary>
         <p style="font-size:12px">Short, straight-line encounter with independent errors. Enter uncertainties for both objects and the sum of their radii. TLEs alone lack these inputs.</p>
@@ -1267,7 +1253,7 @@
       </div>
       <div id="modal-module-title" style="font-size:14px; font-weight:600; color:#fff">Feature Name</div>
       <p style="font-size:12px; color:var(--text-muted); line-height:1.5">
-        This capability is part of the remaining <b>80% Development Roadmap</b>. In accordance with prototype specifications, this operational module is currently locked and scheduled for Phase 2 implementation.
+        This feature is planned. The current inspector supports screening for one selected object.
       </p>
       <div style="background:rgba(0,0,0,0.3); border:1px solid var(--border-color); border-radius:6px; padding:12px; font-size:11px; color:var(--text-dim)">
         Status: Unimplemented / Planned Architecture
@@ -1279,6 +1265,7 @@
   <!-- Three.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- SGP4 propagator for public TLE data -->
+  <script src="/physics.js"></script>
   <script src="/encounter.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
 
@@ -1315,13 +1302,14 @@
               v && [v.x,v.y,v.z].every(Number.isFinite)))) continue;
             const altitude = satellite.eciToGeodetic(state.position,satellite.gstime(now)).height;
             if (!Number.isFinite(altitude) || altitude <= 0) continue;
+            if(Math.abs((satrec.jdsatepoch-2440587.5)*86400000-now.getTime())>14*86400000) continue;
             const epoch = new Date((satrec.jdsatepoch-2440587.5)*86400000).toISOString().slice(0,16).replace('T',' ');
             objectsData.push({event_id:'NORAD-'+id,norad_id:id,
               name:(tle.name||'').replace(/[^a-zA-Z0-9 ._()+-]/g,'') || 'NORAD '+id,
               type:tle.group === 'iridium-33-debris' ? 'DEBRIS' : 'SATELLITE',
               epoch, altitude:altitude.toFixed(1),
               velocity:Math.hypot(state.velocity.x,state.velocity.y,state.velocity.z).toFixed(3),
-              inclination:(satrec.inclo*180/Math.PI).toFixed(2), liveOrbit:{satrec}});
+              inclination:elements(state.position,state.velocity).inclination.toFixed(2), liveOrbit:{satrec}});
             seen.add(id);
           } catch (error) {console.warn('Skipped unusable TLE',tle.norad_id,error)}
         }
@@ -1330,6 +1318,7 @@
       } catch (error) {
         status.textContent = 'Catalog unavailable · retry by refreshing';
       }
+      document.getElementById('sgp-check').textContent = window.satellite && verifySGP4(satellite) ? 'Pass':'Check';
       document.getElementById('stat-total').innerText = objectsData.length;
       document.getElementById('catalog-count').innerText = objectsData.length;
       document.getElementById('stat-debris').innerText = objectsData.filter(o => o.type === 'DEBRIS').length;
@@ -1413,6 +1402,40 @@
       renderFullTable(filtered);
     }
 
+    function updateOrbitReadout() {
+      if (!selectedObject || !document.getElementById('side-panel').classList.contains('open')) return;
+      const rec=selectedObject.liveOrbit.satrec, now=new Date();
+      const {position,velocity}=satellite.propagate(rec,now);
+      const geo=document.getElementById('geo');
+      const grid=document.getElementById('element-grid');
+      const age=(+now-(rec.jdsatepoch-2440587.5)*86400000)/3600000;
+      const badge=document.getElementById('epoch-age');
+      badge.style.color=Math.abs(age)>72?'var(--accent-amber)':'var(--text-muted)';
+      badge.textContent=`Element epoch · ${Math.abs(age).toFixed(1)} h ${age<0?'ahead':'old'}`+
+        (Math.abs(age)>72?' · Check data age before interpreting this prediction.':'');
+      if (!position || !velocity) {
+        geo.textContent='Current position unavailable';
+        grid.replaceChildren();
+        for(const id of ['alt','vel','inc']) document.getElementById('p-'+id).innerText='—';
+        return;
+      }
+      const g=satellite.eciToGeodetic(position,satellite.gstime(now));
+      const el=elements(position,velocity);
+      document.getElementById('p-alt').innerText=g.height.toFixed(1)+' km';
+      document.getElementById('p-vel').innerText=Math.hypot(velocity.x,velocity.y,velocity.z).toFixed(3)+' km/s';
+      document.getElementById('p-inc').innerText=el.inclination.toFixed(3)+'°';
+      geo.textContent=`Ground position · ${now.toISOString().slice(11,19)} UTC
+Latitude ${(g.latitude*180/Math.PI).toFixed(3)}° · Longitude ${(g.longitude*180/Math.PI).toFixed(3)}°`;
+      const angle=x=>x===null?'—':x.toFixed(3)+'°';
+      const rows=[['Semi-major axis',el.a.toFixed(2)+' km'],['Eccentricity',el.e.toFixed(6)],
+        ['Inclination',angle(el.inclination)],['RAAN',angle(el.raan)],['Arg. of periapsis',angle(el.argument)],
+        ['True anomaly',angle(el.anomaly)],['Perigee altitude',el.perigee.toFixed(1)+' km'],
+        ['Apogee altitude',el.apogee.toFixed(1)+' km'],['Period',(el.period/60).toFixed(2)+' min'],
+        ['Specific energy',el.energy.toFixed(3)+' km²/s²']];
+      grid.innerHTML=rows.map(([key,val])=>`<div class="detail-item"><div class="detail-key">${key}</div><div class="detail-val">${val}</div></div>`).join('');
+    }
+    setInterval(updateOrbitReadout,1000);
+
     // Inspect Object Panel
     function inspectObject(id) {
       resetPc();
@@ -1434,6 +1457,7 @@
       clearEncounter();
       document.querySelector('.panel-body').scrollTop = 0;
       document.getElementById('side-panel').classList.add('open');
+      updateOrbitReadout();
       renderTables();
       runScreening();
     }
@@ -1503,14 +1527,23 @@
       return result;
     }
 
+    function samplingReport(input) {
+      const m=monteCarlo(input);
+      const fmt=x=>x.toPrecision(4);
+      return `Monte Carlo · ${m.hits.toLocaleString()} / 100,000 hits
+95% Wilson interval · ${fmt(m.low)} to ${fmt(m.high)}`+
+        (m.hits===0?'\nNo hits. Rare events may be below the sampling resolution.':'');
+    }
+
     async function runExample() {
       const output = document.getElementById('example-result');
       output.textContent = 'Calculating…';
       const covariance = [[50,0,0],[0,50,0],[0,0,50]];
       try {
-        const result = await probability({relative_position_m:[0,0,0], relative_velocity_mps:[0,0,8000],
-          combined_radius_m:10, primary_m2:covariance, secondary_m2:covariance});
-        output.textContent = 'Synthetic Pc · '+result.pc.toPrecision(6);
+        const example = {relative_position_m:[0,0,0], relative_velocity_mps:[0,0,8000],
+          combined_radius_m:10, primary_m2:covariance, secondary_m2:covariance};
+        const result=await probability(example);
+        output.textContent = 'Synthetic Pc · '+result.pc.toPrecision(6)+'\n'+samplingReport(example);
       } catch (e) {output.textContent = e.message}
     }
 
@@ -1531,12 +1564,14 @@
         const matrices = forward ? await transport(objects.map(key =>
           ['X','Y','Z','VX','VY','VZ'].map(axis => Number(values.get(key+axis))))) : objects.map(matrix);
         if (revision !== pcRevision) return;
-        const result = await probability({...pcState,primary_m2:matrices[0],
-          secondary_m2:matrices[1],combined_radius_m:Number(values.get('radius'))});
+        const payload = {...pcState,primary_m2:matrices[0],
+          secondary_m2:matrices[1],combined_radius_m:Number(values.get('radius'))};
+        const result=await probability(payload);
         if (revision !== pcRevision) return;
         const value = result.below_floor ? '< 1e-9' : result.pc.toPrecision(6);
         pcResult.textContent = `Pc ${value} · conditional on entered data
 Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join(' / ')}`;
+        pcResult.textContent += '\n'+samplingReport(payload);
         if (forward) {
           pcResult.textContent += '\nPredicted 1σ at closest approach (X / Y / Z, m)';
           matrices.forEach((m,i) => {
@@ -1562,6 +1597,10 @@ Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join('
       resetPc();
       clearEncounter();
       const output = document.getElementById('screen-result');
+      const picker=document.getElementById('pass-picker');
+      picker.hidden=true;
+      picker.replaceChildren();
+      picker.onchange=null;
       const total = objectsData.length-1;
       if (!total) {
         output.textContent = 'No other orbits available for comparison.';
@@ -1584,6 +1623,15 @@ Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join('
             return;
           }
           stopScreening();
+          const {nearest,encounters,screened,failed}=data.result;
+          const choices=nearest?[nearest,...encounters.filter(p=>p.id!==nearest.id || p.utcMs!==nearest.utcMs)].slice(0,50):[];
+          choices.forEach((p,i)=>picker.add(new Option(
+            `#${i+1} · ${p.id} · ${p.distanceKm.toFixed(2)} km · ${new Date(p.utcMs).toISOString().slice(5,19).replace('T',' ')} UTC`,i)));
+          picker.hidden=choices.length<2;
+          picker.onchange=()=>showEncounter(output,start,{nearest:choices[picker.selectedIndex],screened,failed});
+          document.getElementById('last-scan').textContent=screened+' / '+total;
+          document.getElementById('last-runtime').textContent=((Date.now()-start)/1000).toFixed(2)+' s';
+          document.getElementById('last-target').textContent=selectedObject.event_id;
           showEncounter(output,start,data.result);
         };
         worker.postMessage({targetId:selectedObject.norad_id, start,
@@ -1646,7 +1694,7 @@ Published Pc · ${d.published_pc.toExponential(3)}`;
           camera.aspect = container.clientWidth / container.clientHeight;
           camera.updateProjectionMatrix();
         }
-      } else {
+      } else if (tabId === 'overview') {
         const container = document.getElementById('scene-container');
         const canvas = renderer.domElement;
         if (canvas && container) {
@@ -1725,24 +1773,6 @@ Published Pc · ${d.published_pc.toExponential(3)}`;
     });
     scene.add(new THREE.Mesh(haloGeo, haloMat));
 
-    // Orbital planes provide context for the catalog object paths.
-    function createOrbitRing(radiusX, radiusZ, color, rotationY = 0, inclination = 0) {
-      const points = [];
-      for (let i = 0; i <= 120; i++) {
-        const theta = (i / 120) * Math.PI * 2;
-        points.push(new THREE.Vector3(radiusX * Math.cos(theta), 0, radiusZ * Math.sin(theta)));
-      }
-      const geo = new THREE.BufferGeometry().setFromPoints(points);
-      const mat = new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0.35 });
-      const ring = new THREE.Line(geo, mat);
-      ring.rotation.y = rotationY;
-      ring.rotation.x = inclination;
-      scene.add(ring);
-    }
-    createOrbitRing(5.3, 5.3, 0x00e5ff, 0, 0.35);
-    createOrbitRing(6.7, 6.7, 0xffb800, 0.6, 0.85);
-    createOrbitRing(8.1, 8.1, 0xff3b5c, 1.1, 1.25);
-
     // Objects Mesh Group
     const objectsGroup = new THREE.Group();
     scene.add(objectsGroup);
@@ -1810,7 +1840,11 @@ Published Pc · ${d.published_pc.toExponential(3)}`;
     let isDragging = false, previousMousePosition = { x: 0, y: 0 };
     const canvasEl = renderer.domElement;
 
-    canvasEl.addEventListener('mousedown', e => { isDragging = true; });
+    canvasEl.addEventListener('mousedown', e => { isDragging = true; previousMousePosition={x:e.offsetX,y:e.offsetY}; });
+    canvasEl.addEventListener('wheel',e=>{
+      e.preventDefault();
+      camera.position.setLength(Math.min(85,Math.max(6,camera.position.length()*Math.exp(e.deltaY*.001))));
+    },{passive:false});
     canvasEl.addEventListener('mousemove', e => {
       if (isDragging) {
         const deltaMove = { x: e.offsetX - previousMousePosition.x, y: e.offsetY - previousMousePosition.y };
@@ -1824,8 +1858,8 @@ Published Pc · ${d.published_pc.toExponential(3)}`;
     function animate() {
       requestAnimationFrame(animate);
 
-      earth.rotation.y += 0.001;
-      clouds.rotation.y += 0.00115;
+      earth.rotation.y = satellite.gstime(new Date());
+      clouds.rotation.y = earth.rotation.y;
 
       orbitalItems.forEach(item => {
 
@@ -1837,80 +1871,39 @@ Published Pc · ${d.published_pc.toExponential(3)}`;
     animate();
 
     // Pipeline Interactive Handlers
-    const stageDetails = {
-      1: {
-        title: "STAGE 01: TELEMETRY & TLE DATA INGESTION",
-        latency: "Latency: 14ms · Throughput: 120 msg/sec",
-        desc: "Ingesting radar tracking data, optical sensor passes, and NORAD Two-Line Element (TLE) satellite catalogs. Standardizing raw ephemeris state vectors for orbit determination."
-      },
-      2: {
-        title: "STAGE 02: NUMERICAL ORBIT PROPAGATION (SGP4)",
-        latency: "Latency: 22ms · Propagation Window: 72h",
-        desc: "SGP4 numerical orbit propagator calculates perturbed orbital trajectories considering Earth zonal harmonics (J2/J3/J4), atmospheric drag, and lunar-solar gravitational forces."
-      },
-      3: {
-        title: "STAGE 03: CONJUNCTION ASSESSMENT & PROXIMITY SCREENING",
-        latency: "Latency: 8ms · Proximity Threshold: 5.0 km",
-        desc: "Screening pairs of tracked objects to determine Time of Closest Approach (TCA) and minimum miss distance. Calculates relative velocity. Position covariances require a separate source."
-      },
-      4: {
-        title: "STAGE 04: MACHINE LEARNING RISK INFERENCE",
-        latency: "Latency: 11ms · Model Confidence: 98.4%",
-        desc: "Demo classifier only. The inspector computes Gaussian Pc independently when both position covariances are supplied."
-      },
-      5: {
-        title: "STAGE 05: MITIGATION & COLLISION AVOIDANCE GUIDANCE",
-        latency: "Latency: 5ms · Operator Status: ADVISORY READY",
-        desc: "Generates actionable decision support for mission operators including recommended impulsive delta-v maneuver trajectories, optimal burn timing, and fuel budget consumption."
-      }
-    };
-
-    function selectPipelineStage(stageNum) {
-      document.querySelectorAll('.pipeline-node').forEach(node => node.classList.remove('active-stage'));
-      const stageEl = document.getElementById('pipe-stage-' + stageNum);
-      if (stageEl) stageEl.classList.add('active-stage');
-
-      const panel = document.getElementById('pipeline-details-panel');
-      const info = stageDetails[stageNum];
-      if (panel && info) {
-        document.getElementById('pipe-detail-title').innerText = info.title;
-        document.getElementById('pipe-detail-latency').innerText = info.latency;
-        document.getElementById('pipe-detail-desc').innerText = info.desc;
-        panel.classList.add('visible');
-      }
+    const stages=[
+      ['Catalog ingestion','CelesTrak TLEs','ON LOAD','The catalog removes duplicates, mismatched NORAD IDs and epochs more than 14 days from load time. Check the element age before using a prediction.'],
+      ['Orbit propagation','SGP4 · TEME','UTC','SGP4 predicts the current state. Sidereal time relates its inertial coordinates to the rotating Earth. The reference check compares one test orbit against published state vectors.'],
+      ['Encounter screening','Selected object · 24 h','ON SELECTION','Inspect a catalog object to screen it against its peers. Up to 50 passes are shown by separation, including repeat encounters. This is a screening approximation.'],
+      ['Uncertainty','Covariance at encounter','INPUT REQUIRED','Supply both position covariances at closest approach or propagate independent position and velocity errors from scan start.'],
+      ['Collision probability','Gaussian disk integral','CONDITIONAL','The calculation uses a combined radius and independent position errors. Monte Carlo sampling checks the same assumptions. Try the Probability Lab on Overview.']
+    ];
+    const groups=document.querySelectorAll('.pipeline-container');
+    groups.forEach(group=>group.querySelectorAll('.pipeline-node').forEach((node,i)=>{
+      const [title,sub,status]=stages[i];
+      node.querySelector('.node-title').textContent=title;
+      node.querySelector('.node-sub').textContent=sub;
+      node.querySelector('.node-status').textContent=status;
+    }));
+    function selectPipelineStage(n) {
+      groups.forEach(group=>group.querySelectorAll('.pipeline-node').forEach((node,i)=>
+        node.classList.toggle('active-stage',i===n-1)));
+      const [title,sub,status,desc]=stages[n-1];
+      document.getElementById('pipe-detail-title').textContent=title;
+      document.getElementById('pipe-detail-latency').textContent=status;
+      document.getElementById('pipe-detail-desc').textContent=desc;
+      document.getElementById('stage-description').textContent=desc;
     }
-
+    selectPipelineStage(1);
+    let tour;
     function runPipelineSimulation() {
-      const overallStatus = document.getElementById('pipeline-overall-status');
-      if (overallStatus) {
-        overallStatus.innerHTML = '<span class="status-dot" style="background:var(--accent-amber); box-shadow:0 0 8px var(--accent-amber)"></span> EXECUTING SIMULATION...';
-        overallStatus.style.color = 'var(--accent-amber)';
-      }
-
-      let current = 1;
-      const interval = setInterval(() => {
-        document.querySelectorAll('.pipeline-node').forEach(node => {
-          node.classList.remove('running-stage');
-        });
-
-        const activeNode = document.getElementById('pipe-stage-' + current);
-        if (activeNode) {
-          activeNode.classList.add('running-stage');
-          selectPipelineStage(current);
-        }
-
-        current++;
-        if (current > 5) {
-          clearInterval(interval);
-          setTimeout(() => {
-            document.querySelectorAll('.pipeline-node').forEach(node => node.classList.remove('running-stage'));
-            if (overallStatus) {
-              overallStatus.innerHTML = '<span class="status-dot"></span> PIPELINE ACTIVE';
-              overallStatus.style.color = 'var(--accent-green)';
-            }
-          }, 800);
-        }
-      }, 700);
+      clearInterval(tour);
+      let current=1;
+      selectPipelineStage(current);
+      tour=setInterval(()=>{
+        selectPipelineStage(++current);
+        if(current===stages.length) clearInterval(tour);
+      },3000);
     }
 
     window.addEventListener('resize', () => {

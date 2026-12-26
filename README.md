@@ -16,16 +16,22 @@
 | [Weather satellites](https://celestrak.org/NORAD/elements/gp.php?GROUP=weather&FORMAT=TLE) | Up to 110 unique objects |
 | [Iridium 33 debris](https://celestrak.org/NORAD/elements/gp.php?GROUP=iridium-33-debris&FORMAT=TLE) | Up to 110 individually cataloged fragments |
 
-The backend deduplicates NORAD IDs. The browser checks that each record can produce finite states at load time and 24 hours later. Feed outages and rejected records reduce the catalog size. The dashboard covers a subset of orbiting objects.
+The backend deduplicates NORAD IDs. The browser checks that each record can produce finite states at load time and 24 hours later. Feed outages and rejected records reduce the catalog size. As a prototype filter the dashboard skips elements more than 14 days from load time and highlights age above 72 hours. Neither threshold guarantees accuracy. The dashboard covers a subset of orbiting objects.
 
 ### Trace one object from feed to globe
 
 1. Open the [dashboard orbit API](https://space-debris-five.vercel.app/api/orbits) and search for `NORAD-25544`. The ISS record contains `tle1`, `tle2` and `retrieved_at` (Unix seconds). Retrieval time and element epoch can differ.
 2. On page load, [index.html](index.html) passes the two lines to [Satellite.js](https://github.com/shashwatak/satellite-js). SGP4 predicts position in kilometres and velocity in km/s at the requested UTC time in the Earth-centred TEME frame.
-3. Three.js scales the position for display. The marker updates as time advances. The path samples 72 minutes on either side of page load at 90-second intervals. The Earth texture rotates for visual effect, so use the globe for orbital geometry rather than precise ground locations.
-4. Select the ISS to run [background screening](screen-worker.js). The [encounter calculation](encounter.js) compares unscaled state vectors at matching times, samples every 30 seconds and refines candidate distance minima. The result identifies the nearest predicted pass among successfully screened objects. A window boundary minimum may fall on the way to or from a closer encounter outside the search window.
+3. Three.js scales the position for display. The marker updates as time advances. The path samples 72 minutes on either side of page load at 90-second intervals. Earth orientation follows Greenwich mean sidereal time using UTC as an approximation for UT1. The inspector updates geodetic latitude, longitude and height every second. The globe is spherical and omits polar motion. Lighting and clouds are illustrative.
+4. Select the ISS to run [background screening](screen-worker.js). The [encounter calculation](encounter.js) compares unscaled state vectors at matching times, starts with 30-second intervals, subdivides near passes and high relative velocity changes, and refines bracketed minima. The selector ranks up to 50 results including repeat passes. A finite search can miss encounters. The result identifies the nearest predicted pass among successfully screened objects. A window boundary minimum may fall on the way to or from a closer encounter outside the search window.
 
 **Freshness.** The browser requests elements on page load. The backend caches a nonempty response in memory for up to two hours per running instance. The deployed endpoint also allows five minutes of HTTP caching. Reloading can reuse cached elements. Animation advances the prediction without downloading new observations.
+
+## Orbital elements and checks
+
+Open **Inspect → Orbital elements & energy** for the instantaneous two-body elements derived from TEME position and velocity. Period, specific energy and apsis heights use a point-mass approximation. Apsis heights use a 6,371 km mean radius. Undefined circular or equatorial angles display as a dash. These osculating elements differ from the mean elements in a TLE.
+
+The Processing Pipeline tab checks Satellite.js against Vallado verification case 00005 at +360 minutes using the [verification TLE](https://github.com/brandon-rhodes/python-sgp4/blob/master/sgp4/SGP4-VER.TLE) and [reference states](https://github.com/brandon-rhodes/python-sgp4/blob/master/sgp4/tcppver.out). A pass checks implementation agreement for this state only. It gives no estimate of tracking accuracy.
 
 ## Collision probability and examples
 
@@ -36,6 +42,8 @@ TLEs alone provide no position covariance. For an interior closest approach, the
 In **Inspect → Collision probability**, choose **Propagate 1σ errors from scan start**. Supply the standard deviations of X, Y, Z (m) and VX, VY, VZ (m/s) for each object at the displayed scan start, plus a combined radius (m). Use the direct matrix option instead if you already have position covariances at closest approach.
 
 [covariance.js](covariance.js) starts with independent Cartesian errors and propagates each object's 6×6 covariance using $P(t)=\Phi P_0\Phi^T$. It integrates the linearized point-mass gravity equations along each SGP4 trajectory with fourth-order Runge–Kutta steps of at most 10 seconds. The upper-left 3×3 blocks feed the encounter-plane calculation. The model omits process noise, initial correlations, drag uncertainty and higher-order gravity effects on errors. It approximates TEME as inertial over the scan. Results depend on user assumptions and are unsuitable for operational risk assessment.
+
+[physics.js](physics.js) independently samples 100,000 Gaussian relative positions and counts how often the line along the relative velocity intersects the collision sphere. The 95% Wilson interval describes sampling uncertainty under the same physical assumptions. Zero hits cannot establish zero probability. Use the analytic integral for rare events.
 
 The **Probability Lab** keeps two examples separate from the current catalog.
 
@@ -72,4 +80,5 @@ The Python backend uses the standard library. The browser needs internet access 
 python3 -B -m unittest discover -s tests
 node tests/encounter.test.js
 node tests/covariance.test.js
+node tests/physics.test.js
 ```
