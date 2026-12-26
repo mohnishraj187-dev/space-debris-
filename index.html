@@ -1106,6 +1106,7 @@
           </div>
         </div>
 
+        <p id="shared-status" style="font-size:12px;color:var(--accent-cyan);margin-top:14px">Loading shared TLE history…</p>
         <div id="stage-description" style="font-size:13px;line-height:1.6;margin:16px 0"></div>
         <div class="stats-grid">
           <div class="stat-card"><div class="stat-label">SGP4 reference</div><div class="stat-value" id="sgp-check">—</div><div class="stat-sub">Vallado 00005 · +360 min</div></div>
@@ -1315,10 +1316,42 @@
     setInterval(updateClock, 1000);
     updateClock();
 
+    const historyURL='https://raw.githubusercontent.com/mohnishraj187-dev/space-debris-/tle-history/history.json';
+    const refreshMs=6*3600000;
+    let loading=false, refreshPending=false, nextRefresh=0;
+    async function fetchArchive() {
+      const response=await fetch(historyURL,{cache:'no-cache',signal:AbortSignal.timeout(12000)});
+      if(!response.ok) throw Error('History unavailable');
+      const data=await response.json();
+      if(!Number.isFinite(data.collected_at)||!data.objects) throw Error('Invalid archive');
+      return data;
+    }
+
+    function mergeHistory(catalog,archive) {
+      const old=new Map(objectsData.map(o=>[o.norad_id,o.history]));
+      const lines=[];
+      for(const item of catalog) {
+        const combined=new Map(item.history.map(r=>[r.time,r]));
+        for(const r of old.get(item.norad_id)||[]) {
+          if(r.time>=Date.now()-45*86400000 && !combined.has(r.time)) combined.set(r.time,r);
+        }
+        item.history=[...combined.values()].sort((a,b)=>a.time-b.time).slice(-64);
+        const pairs=archive?.objects[item.norad_id];
+        if(Array.isArray(pairs)) for(const [a,b] of pairs.slice(-64)) lines.push(a,b);
+      }
+      if(lines.length) Uncertainty.importHistory(lines.join('\n'),catalog,satellite);
+    }
+
     async function loadData() {
+      if(loading) return;
+      loading=true;
+      refreshPending=false;
+      const next=[];
+      const shared=document.getElementById('shared-status');
+      const archiveRequest=fetchArchive().catch(()=>null);
       const status = document.getElementById('orbit-data-status');
       try {
-        const response = await fetch('/api/orbits');
+        const response = await fetch('/api/orbits',{cache:'no-cache',signal:AbortSignal.timeout(30000)});
         if (!response.ok || !window.satellite) throw Error('Orbit service unavailable');
         const payload = await response.json();
         const now = new Date();
@@ -1337,7 +1370,7 @@
             if (!Number.isFinite(altitude) || altitude <= 0) continue;
             if(Math.abs((satrec.jdsatepoch-2440587.5)*86400000-now.getTime())>14*86400000) continue;
             const epoch = new Date((satrec.jdsatepoch-2440587.5)*86400000).toISOString().slice(0,16).replace('T',' ');
-            objectsData.push({event_id:'NORAD-'+id,norad_id:id,
+            next.push({event_id:'NORAD-'+id,norad_id:id,
               name:(tle.name||'').replace(/[^a-zA-Z0-9 ._()+-]/g,'') || 'NORAD '+id,
               type:tle.group === 'iridium-33-debris' ? 'DEBRIS' : 'SATELLITE',
               history:Uncertainty.remember(tle,satrec),epoch, altitude:altitude.toFixed(1),
@@ -1346,11 +1379,29 @@
             seen.add(id);
           } catch (error) {console.warn('Skipped unusable TLE',tle.norad_id,error)}
         }
-        if (!objectsData.length) throw Error('No valid orbital elements');
+        if (!next.length) throw Error('No valid orbital elements');
+        const archive=await archiveRequest;
+        mergeHistory(next,archive);
+        const stamp=archive ? new Date(archive.collected_at*1000).toISOString().slice(0,16).replace('T',' ') : '';
+        shared.textContent=archive ?
+          `Shared history · ${Object.keys(archive.objects).length} objects · collected ${stamp} UTC · scheduled every 6 h`+
+          (Date.now()-archive.collected_at*1000>2*refreshMs?' · Check collection delay':'') :
+          'Shared history unavailable · using this browser’s records. Automatic retry in 15 min.';
+        nextRefresh=Date.now()+(archive?refreshMs:900000);
+        if(document.getElementById('side-panel').classList.contains('open')) {
+          refreshPending=true;
+          shared.textContent+=' · Catalog refresh pending until the inspector closes.';
+          return;
+        }
+        objectsData=next;
+        selectedObject=null;
         status.textContent = `${objectsData.length} verified NORAD IDs · SGP4 predictions`;
       } catch (error) {
-        status.textContent = 'Catalog unavailable · retry by refreshing';
-      }
+        nextRefresh=Date.now()+900000;
+        shared.textContent='Refresh failed · automatic retry in 15 min.';
+        status.textContent=objectsData.length?'Previous catalog retained · refresh pending':'Catalog unavailable · retry scheduled';
+        if(objectsData.length) return;
+      } finally { loading=false; }
       document.getElementById('sgp-check').textContent = window.satellite && verifySGP4(satellite) ? 'Pass':'Check';
       document.getElementById('stat-total').innerText = objectsData.length;
       document.getElementById('catalog-count').innerText = objectsData.length;
@@ -1362,6 +1413,11 @@
     }
     for (const id of ["overview-table-body","full-table-body"]) document.getElementById(id).innerHTML = '<tr><td colspan="8">Loading CelesTrak orbits…</td></tr>';
     loadData();
+    function checkRefresh() {
+      if(Date.now()>=nextRefresh) loadData();
+    }
+    setInterval(checkRefresh,60000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden) checkRefresh();});
 
     function renderTables() {
       filterObjects();
@@ -1499,6 +1555,7 @@ Latitude ${(g.latitude*180/Math.PI).toFixed(3)}° · Longitude ${(g.longitude*18
       stopScreening();
       resetPc();
       document.getElementById('side-panel').classList.remove('open');
+      if(refreshPending) loadData();
     }
 
     let pcState, pcRevision = 0;
@@ -1592,7 +1649,7 @@ Latitude ${(g.latitude*180/Math.PI).toFixed(3)}° · Longitude ${(g.longitude*18
       pcForm.elements.radius.disabled=auto;
       if(auto) {
         document.getElementById('covariances').replaceChildren();
-        document.getElementById('pc-note').textContent='TLE history builds in this browser as new element epochs arrive. Refreshing identical records adds no evidence.';
+        document.getElementById('pc-note').textContent='Shared TLE history updates every six hours. Each new element epoch counts once. See Processing Pipeline for collection status.';
         return;
       }
       const forward = pcMode.value === 'propagate';
