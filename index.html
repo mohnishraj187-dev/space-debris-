@@ -1225,6 +1225,7 @@
             <div class="detail-item"><div class="detail-key">Collision probability</div><div class="detail-val" id="review-pc"></div></div>
             <div class="detail-item"><div class="detail-key">AI review priority</div><div class="detail-val" id="review-rank"></div></div>
           </div>
+          <div id="basis" style="color:var(--accent-amber);overflow-wrap:anywhere"></div>
           <div id="review-advice" role="status"></div>
           <details><summary style="cursor:pointer;color:var(--accent-cyan)">How to read this score</summary>
             <p>Experimental percentile among ESA training reports. A score of 95 places this geometry in the top 5% for review. It does not mean a 95% collision chance.</p>
@@ -1235,19 +1236,34 @@
       </section>
       <details class="risk-box" id="pc-panel">
         <summary style="cursor:pointer">Collision probability · 2D Gaussian</summary>
-        <p style="font-size:12px">Short, straight-line encounter with independent errors. Enter uncertainties for both objects and the sum of their radii. TLEs alone lack these inputs.</p>
+        <p style="font-size:12px">Short, straight-line encounter with independent errors. Automatic mode uses a matching imported report first, then historical TLE scatter, then demo assumptions.</p>
+        <details style="font-size:12px;line-height:1.6">
+          <summary style="cursor:pointer;color:var(--accent-cyan)">Import an authorized conjunction report</summary>
+          <p>One CCSDS KVN CDM · matching NORAD IDs and UTC time within 60 seconds. This tab keeps one report in memory. Calculating sends derived relative vectors, matrices and radius to this site's probability API. Only import data you may share with this service.</p>
+          <input type="file" id="cdm-file" accept=".cdm,.kvn,.txt" aria-label="Choose authorized CDM">
+          <button type="button" class="btn-action" id="cdm-import">Import &amp; calculate</button>
+          <button type="button" class="btn-action" id="cdm-clear">Forget report</button>
+          <p id="cdm-status" role="status"></p>
+        </details>
+        <details style="font-size:12px;line-height:1.6">
+          <summary style="cursor:pointer;color:var(--accent-cyan)">Add historical TLEs</summary>
+          <p>Load authorized 2LE or 3LE text for catalog objects, up to 45 days old. Imported elements stay in this tab. Only derived statistics and encounter vectors go to the probability API.</p>
+          <input type="file" id="history-file" accept=".txt,.tle,.2le,.3le" aria-label="Add historical TLEs">
+          <div id="history-status" role="status"></div>
+        </details>
         <p id="pc-source" style="font-size:12px"></p>
         <form id="pc-form">
           <fieldset id="pc-fields" disabled style="border:none;padding:0;margin:0">
             <label>Uncertainty input
               <select id="pc-mode" class="select-filter" style="width:100%;margin:8px 0">
+                <option value="auto">Automatic · best available source</option>
                 <option value="direct">Position covariance at closest approach</option>
                 <option value="propagate">Propagate 1σ errors from scan start</option>
               </select>
             </label>
             <p id="pc-note" style="line-height:1.5;margin-bottom:10px"></p>
             <div id="covariances"></div>
-            <label>Combined radius (m)<input required type="number" min="0" step="any" name="radius" placeholder="Enter radius"></label>
+            <label id="radius-field">Combined radius (m)<input required type="number" min="0" step="any" name="radius" placeholder="Enter radius"></label>
             <button class="btn-action" type="submit">Calculate Pc</button>
           </fieldset>
         </form>
@@ -1281,6 +1297,7 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- SGP4 propagator for public TLE data -->
   <script src="/priority-model.js"></script>
+  <script src="/uncertainty.js"></script>
   <script src="/physics.js"></script>
   <script src="/encounter.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
@@ -1323,7 +1340,7 @@
             objectsData.push({event_id:'NORAD-'+id,norad_id:id,
               name:(tle.name||'').replace(/[^a-zA-Z0-9 ._()+-]/g,'') || 'NORAD '+id,
               type:tle.group === 'iridium-33-debris' ? 'DEBRIS' : 'SATELLITE',
-              epoch, altitude:altitude.toFixed(1),
+              history:Uncertainty.remember(tle,satrec),epoch, altitude:altitude.toFixed(1),
               velocity:Math.hypot(state.velocity.x,state.velocity.y,state.velocity.z).toFixed(3),
               inclination:elements(state.position,state.velocity).inclination.toFixed(2), liveOrbit:{satrec}});
             seen.add(id);
@@ -1493,7 +1510,56 @@ Latitude ${(g.latitude*180/Math.PI).toFixed(3)}° · Longitude ${(g.longitude*18
     const assessment=document.getElementById('review-panel');
     const pcReadout=document.getElementById('review-pc');
     const reviewAdvice=document.getElementById('review-advice');
-    let baseAdvice='';
+    let baseAdvice='', importedReport=null;
+    const basis=document.getElementById('basis');
+    const sourceCell=document.getElementById('p-unc');
+    const reportFile=document.getElementById('cdm-file');
+    const reportStatus=document.getElementById('cdm-status');
+    let importRevision=0;
+    function updateReportStatus() {
+      if(!importedReport) { reportStatus.textContent='No report loaded.'; return; }
+      const matched=pcOrbit && Uncertainty.matches(importedReport,pcOrbit.pair.map(o=>o.norad_id),pcOrbit.end);
+      reportStatus.textContent=importedReport.ids.join(' / ')+' · '+new Date(importedReport.time).toISOString()+
+        (matched?' · Matched':' · Different pass. Report excluded.');
+    }
+    function useAutomatic() {
+      updateReportStatus();
+      if (!pcState) return;
+      pcMode.value='auto';
+      renderPcFields();
+      pcForm.requestSubmit();
+    }
+    document.getElementById('cdm-import').onclick=async()=>{
+      const file=reportFile.files[0];
+      if(!file || file.size>524288) {reportStatus.textContent='Choose a KVN CDM up to 512 KiB.';return;}
+      const ticket=++importRevision;
+      try {
+        const report=Uncertainty.readCDM(await file.text());
+        if(ticket!==importRevision) return;
+        importedReport=report;
+        useAutomatic();
+      } catch(e) {
+        if(ticket===importRevision) {
+          updateReportStatus();
+          reportStatus.textContent='Import failed · '+e.message+'. '+reportStatus.textContent;
+        }
+      }
+    };
+    document.getElementById('cdm-clear').onclick=()=>{
+      importRevision++;
+      importedReport=null;
+      reportFile.value='';
+      useAutomatic();
+    };
+    document.getElementById('history-file').onchange=async event=>{
+      const file=event.target.files[0], status=document.getElementById('history-status');
+      if(!file||file.size>2097152) {status.textContent='Choose a text file up to 2 MiB.';return;}
+      try {
+        const count=Uncertainty.importHistory(await file.text(),objectsData,satellite);
+        status.textContent=count?'History matched '+count+' catalog objects.':'No usable records. Check IDs, epochs and TLE checksums.';
+        if(count) useAutomatic();
+      } catch {status.textContent='Could not read TLE file.';}
+    };
     function displayAssessment(pass,start,failed,partner) {
       const rank=document.getElementById('review-rank');
       const model=typeof priorityModel==='undefined'?null:priorityModel;
@@ -1508,18 +1574,27 @@ Latitude ${(g.latitude*180/Math.PI).toFixed(3)}° · Longitude ${(g.longitude*18
         rating.score>=75?'Compare this pass with the latest conjunction report.':'Monitor updated orbital elements and rescan when they change.'));
       baseAdvice=notes.join(' ');
       reviewAdvice.textContent=baseAdvice;
-      pcReadout.textContent=pass.boundary?'No interior TCA':'Needs covariance';
+      pcReadout.textContent=pass.boundary?'No interior TCA':'Calculating…';
       assessment.hidden=false;
     }
 
     function cancelPropagation() {
       pcRevision++;
-      pcReadout.textContent=pcState?'Needs covariance':'Unavailable';
+      pcReadout.textContent=pcState?'Awaiting inputs':'Unavailable';
+      basis.textContent='';
       reviewAdvice.textContent=baseAdvice;
       if (pendingPropagation) pendingPropagation();
       pcResult.textContent = '';
     }
     function renderPcFields() {
+      const auto=pcMode.value==='auto';
+      document.getElementById('radius-field').style.display=auto?'none':'';
+      pcForm.elements.radius.disabled=auto;
+      if(auto) {
+        document.getElementById('covariances').replaceChildren();
+        document.getElementById('pc-note').textContent='TLE history builds in this browser as new element epochs arrive. Refreshing identical records adds no evidence.';
+        return;
+      }
       const forward = pcMode.value === 'propagate';
       const axes = forward ? ['X','Y','Z','VX','VY','VZ'] : ['XX','YY','ZZ','XY','XZ','YZ'];
       document.getElementById('pc-note').textContent = forward && pcOrbit ?
@@ -1529,13 +1604,19 @@ Latitude ${(g.latitude*180/Math.PI).toFixed(3)}° · Longitude ${(g.longitude*18
         `<strong>${key}</strong><div class="cov-grid">${axes.map(axis =>
           `<label>${axis}<input type="number" required step="any" aria-label="${key} ${axis}" name="${key}${axis}"></label>`).join('')}</div>`).join('');
     }
-    pcMode.onchange = renderPcFields;
+    pcMode.onchange = () => {
+      cancelPropagation();
+      renderPcFields();
+      if(pcMode.value==='auto') pcForm.requestSubmit();
+      else sourceCell.textContent='Manual inputs';
+    };
     pcForm.oninput = cancelPropagation;
 
     function resetPc(state = null, label = 'Waiting for an interior closest approach.', orbit = null) {
       cancelPropagation();
       pcState = state;
       pcOrbit = orbit;
+      updateReportStatus();
       document.getElementById('pc-source').textContent = label;
       pcForm.reset();
       renderPcFields();
@@ -1600,28 +1681,40 @@ Latitude ${(g.latitude*180/Math.PI).toFixed(3)}° · Longitude ${(g.longitude*18
       pcResult.textContent = 'Integrating…';
       try {
         const forward = pcMode.value === 'propagate';
+        const auto = pcMode.value === 'auto';
+        pcReadout.textContent='Calculating…';
         if (forward) pcResult.textContent = 'Propagating both covariance matrices…';
-        const matrices = forward ? await transport(objects.map(key =>
-          ['X','Y','Z','VX','VY','VZ'].map(axis => Number(values.get(key+axis))))) : objects.map(matrix);
+        const source=auto ? Uncertainty.choose(pcOrbit.pair,pcOrbit.end,pcState,importedReport,satellite) :
+          {kind:forward?'Propagated inputs':'Manual covariance',state:pcState,
+           radius:Number(values.get('radius')),detail:'Conditional on user inputs.',
+           matrices:forward ? await transport(objects.map(key =>
+            ['X','Y','Z','VX','VY','VZ'].map(axis => Number(values.get(key+axis))))) : objects.map(matrix)};
         if (revision !== pcRevision) return;
-        const payload = {...pcState,primary_m2:matrices[0],
-          secondary_m2:matrices[1],combined_radius_m:Number(values.get('radius'))};
+        const matrices=source.matrices;
+        sourceCell.textContent=source.kind;
+        basis.textContent=source.kind+' · '+source.detail;
+        const payload = {...source.state,primary_m2:matrices[0],
+          secondary_m2:matrices[1],combined_radius_m:source.radius};
         const result=await probability(payload);
         if (revision !== pcRevision) return;
         const value=pcLabel(result);
-        pcReadout.textContent=value+' · conditional';
+        pcReadout.textContent=(source.kind==='Demo assumptions'?'Demo · ':source.kind==='TLE estimate'?'Estimate · ':'Conditional · ')+value;
         reviewAdvice.textContent=baseAdvice+' Check both covariance sources and the combined radius before relying on this estimate.';
-        pcResult.textContent = `Pc ${value} · conditional on entered data
+        pcResult.textContent = `${source.kind} · Pc ${value}
 Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join(' / ')}`;
         pcResult.textContent += '\n'+samplingReport(payload);
-        if (forward) {
-          pcResult.textContent += '\nPredicted 1σ at closest approach (X / Y / Z, m)';
+        {
+          pcResult.textContent += '\nPosition 1σ at closest approach (X / Y / Z, m)';
           matrices.forEach((m,i) => {
             pcResult.textContent += '\n'+objects[i]+' · '+m.map((row,j) => Math.sqrt(row[j]).toPrecision(4)).join(' / ');
           });
         }
       } catch (error) {
-        if (revision === pcRevision) pcResult.textContent = 'Pc unavailable · ' + error.message;
+        if (revision === pcRevision) {
+          pcReadout.textContent='Unavailable';
+          pcResult.textContent='Pc unavailable · '+error.message;
+          basis.textContent+=' '+error.message;
+        }
       }
     };
 
@@ -1694,16 +1787,17 @@ Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join('
       document.getElementById('p-miss').innerText = nearest.distanceKm.toFixed(3)+' km';
       document.getElementById('p-relvel').innerText = nearest.speedKmS.toFixed(3)+' km/s';
       document.getElementById('p-tca').innerText = ((nearest.utcMs-start)/1000).toFixed(1)+' s';
-      document.getElementById('p-unc').innerText = 'Missing from TLE';
+      sourceCell.textContent = nearest.boundary?'Window edge':'Selecting…';
       if (!nearest.boundary) {
         const {relative_position_m, relative_velocity_mps} = nearest;
         resetPc({relative_position_m, relative_velocity_mps},
-          `NORAD ${selectedObject.norad_id} / ${nearest.id} · ${time} · user-supplied uncertainties`,
-          {start,end:nearest.utcMs,records:[selectedObject.liveOrbit.satrec,partner.liveOrbit.satrec]});
+          `NORAD ${selectedObject.norad_id} / ${nearest.id} · ${time} · SGP4 pass`,
+          {start,end:nearest.utcMs,pair:[selectedObject,partner],records:[selectedObject.liveOrbit.satrec,partner.liveOrbit.satrec]});
       } else {
         resetPc(null,'Minimum at the search boundary. No confirmed interior TCA.');
       }
       displayAssessment(nearest,start,failed,partner);
+      if(pcState) pcForm.requestSubmit();
     }
 
     async function replayCARA() {

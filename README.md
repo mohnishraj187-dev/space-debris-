@@ -37,6 +37,16 @@ The Processing Pipeline tab checks Satellite.js against Vallado verification cas
 
 TLEs alone provide no position covariance. For an interior closest approach, the inspector accepts both objects’ TEME position covariance matrices at that time (m²) and the sum of their hard-body radii (m). [api/probability.py](api/probability.py) projects independent Gaussian errors onto the encounter plane and integrates over the collision disk. This approximation assumes a short encounter with nearly straight relative motion.
 
+### Automatic uncertainty sources
+
+Selecting a pass with an interior minimum starts a calculation. Check the source next to the percentage. **Demo and TLE-based percentages are conditional scenarios, unsuitable for operational decisions.** The review rank always refers to the SGP4 pass. Automatic mode in [uncertainty.js](uncertainty.js) uses these sources in order.
+
+1. **Imported CDM.** Open *Collision probability → Import an authorized conjunction report*. The matching rule requires the same two NORAD numbers, in either order, and a TCA within 60 seconds. Verify that this is the intended event. A match uses the report's own geometry, both RTN position covariances rotated to a shared inertial frame, and its HBR when supplied. The inspector still shows the original SGP4 encounter separately. The file stays in tab memory. The app sends derived relative state, matrices and combined radius to its probability API. Import only reports you are authorized to process this way. No private CDM service is connected.
+2. **Historical TLE estimate.** Each visit stores up to 64 distinct public element epochs per object in browser local storage, using a 45-day window. Additional checksummed 2LE/3LE history can be loaded for this tab under *Add historical TLEs*. The app propagates older records to each newer epoch, choosing the closest forecast horizon within 35% of the current element-to-TCA interval. It compares both positions in the newer radial, transverse and normal basis. For each object, at least six comparisons with positive-definite sample covariance are required. This covariance is mapped into TEME at TCA. Correlated element sets, maneuvers and shared bias can distort this estimate. Later TLEs are proxies, not independent observations.
+3. **Demo assumptions.** With insufficient history, both objects receive independent isotropic 100 m standard deviations at TCA. These are illustrative choices. Identical page reloads cannot create new history.
+
+The assumed combined radius is 10 m unless a matched CDM provides one. The 60-second match tolerance, sample minimum, history window and comparison tolerance are prototype choices. Manual matrix and propagation modes remain available. The KVN importer supports two-object CCSDS messages with numeric IDs, UTC TCA, common EME2000, TEME or GCRF states (km, km/s), six lower-triangular RTN position covariance entries per object (m²) and optional header HBR or COMMENT HBR (m). XML and mixed frames are unsupported.
+
 ### Propagating uncertainty to closest approach
 
 In **Inspect → Collision probability**, choose **Propagate 1σ errors from scan start**. Supply the standard deviations of X, Y, Z (m) and VX, VY, VZ (m/s) for each object at the displayed scan start, plus a combined radius (m). Use the direct matrix option instead if you already have position covariances at closest approach.
@@ -81,6 +91,7 @@ python3 -B -m unittest discover -s tests
 node tests/encounter.test.js
 node tests/covariance.test.js
 node tests/physics.test.js
+node tests/uncertainty.test.js
 ```
 
 ## Experimental AI review priority
