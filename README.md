@@ -1,11 +1,42 @@
 # Space Debris — Orbital Monitoring System
 
-A modern, high-contrast, aerospace-grade Space Situational Awareness (SSA) & Orbital Debris Monitoring Dashboard built with pure Python and Three.js.
+[Open the dashboard](https://space-debris-five.vercel.app/) to explore satellite and debris orbits and screen a selected object for close approaches over the next 24 hours. This is an educational prototype. Its predictions are unsuitable for flight operations.
 
-> [!IMPORTANT]
-> **Operational Scope**: This repository provides a comprehensive end-to-end space debris tracking, orbital visualization, ML conjunction risk assessment, processing pipeline, and collision avoidance platform.
+## Where do the locations come from?
 
----
+**CelesTrak supplies orbital elements. The browser calculates each position.** The dashboard receives no direct GPS, radar or onboard telemetry stream. Each two-line element set (TLE) describes an orbit at a reference time called its *epoch*. The inspector displays that epoch in UTC.
+
+### Data sources
+
+[api/orbits.py](api/orbits.py) requests [CelesTrak General Perturbations data](https://celestrak.org/NORAD/documentation/gp-data-formats.php) in TLE format.
+
+| Feed | What the dashboard requests |
+|---|---|
+| Individual objects | NORAD IDs [25544 (ISS)](https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE), [20580 (Hubble)](https://celestrak.org/NORAD/elements/gp.php?CATNR=20580&FORMAT=TLE), [46984](https://celestrak.org/NORAD/elements/gp.php?CATNR=46984&FORMAT=TLE), [39084](https://celestrak.org/NORAD/elements/gp.php?CATNR=39084&FORMAT=TLE) and [47291](https://celestrak.org/NORAD/elements/gp.php?CATNR=47291&FORMAT=TLE) |
+| [Weather satellites](https://celestrak.org/NORAD/elements/gp.php?GROUP=weather&FORMAT=TLE) | Up to 110 unique objects |
+| [Iridium 33 debris](https://celestrak.org/NORAD/elements/gp.php?GROUP=iridium-33-debris&FORMAT=TLE) | Up to 110 individually cataloged fragments |
+
+The backend deduplicates NORAD IDs. The browser checks that each record can produce finite states at load time and 24 hours later. Feed outages and rejected records reduce the catalog size. The dashboard covers a subset of orbiting objects.
+
+### Trace one object from feed to globe
+
+1. Open the [dashboard orbit API](https://space-debris-five.vercel.app/api/orbits) and search for `NORAD-25544`. The ISS record contains `tle1`, `tle2` and `retrieved_at` (Unix seconds). Retrieval time and element epoch can differ.
+2. On page load, [index.html](index.html) passes the two lines to [Satellite.js](https://github.com/shashwatak/satellite-js). SGP4 predicts position in kilometres and velocity in km/s at the requested UTC time in the Earth-centred TEME frame.
+3. Three.js scales the position for display. The marker updates as time advances. The path samples 72 minutes on either side of page load at 90-second intervals. The Earth texture rotates for visual effect, so use the globe for orbital geometry rather than precise ground locations.
+4. Select the ISS to run [background screening](screen-worker.js). The [encounter calculation](encounter.js) compares unscaled state vectors at matching times, samples every 30 seconds and refines candidate distance minima. The result identifies the nearest predicted pass among successfully screened objects. A window boundary minimum may fall on the way to or from a closer encounter outside the search window.
+
+**Freshness.** The browser requests elements on page load. The backend caches a nonempty response in memory for up to two hours per running instance. The deployed endpoint also allows five minutes of HTTP caching. Reloading can reuse cached elements. Animation advances the prediction without downloading new observations.
+
+## Collision probability and examples
+
+TLEs alone provide no position covariance. For an interior closest approach, the inspector accepts both objects’ TEME position covariance matrices at that time (m²) and the sum of their hard-body radii (m). [api/probability.py](api/probability.py) projects independent Gaussian errors onto the encounter plane and integrates over the collision disk. This approximation assumes a short encounter with nearly straight relative motion.
+
+The **Probability Lab** keeps two examples separate from the current catalog.
+
+- **NASA CARA replay.** The [archived Hubble–Diamant R/B conjunction message](https://github.com/nasa/CARA_Analysis_Tools/blob/master/DataFiles/PcTestCaseCDMs/000020580_conj_000002017_20230613_001923_20230608_063715.cdm) gives states and covariances for 13 June 2023. The replay converts each local covariance into the shared EME2000 frame. The calculated probability of 1.86223 × 10⁻⁵ agrees with the published 1.862 × 10⁻⁵ at its reported precision.
+- **Synthetic example.** A zero-miss encounter with a 10 m combined radius and 10 m combined standard deviation per axis gives approximately 0.393469. These assumptions apply only to the example.
+
+The legacy sample CSV and demo ML score remain available through `/api/events` and `/api/analyze`. Neither supplies the main catalog, the 24-hour screen or the Gaussian probability calculation.
 
 ## 🚀 Quick Start (Windows)
 
@@ -27,58 +58,11 @@ Then open `http://127.0.0.1:8000` in your web browser.
 
 ---
 
-## 🛰️ Key Features
+## Tests
 
-- **Aerospace Control Dashboard**: Futuristic dark space theme (`#050811`), high-contrast typography (Inter & JetBrains Mono), live UTC mission clock, and operational status indicators.
-- **End-to-End Processing Pipeline**: Visible interactive multi-stage pipeline flow spanning data ingestion, orbit propagation, proximity screening, ML risk model evaluation, and avoidance planning.
-- **3D Orbital Situational Display**: Interactive Three.js Earth globe with atmospheric halo glow, wireframe orbital planes (LEO, MEO, GEO), animated satellite (cyan) and debris (amber/red) markers.
-- **Tracked Objects Catalog**: 15 sample orbital catalog items (e.g. *ISS*, *Hubble*, *Fengyun-1C Debris*, *Kosmos-2251 Fragment*, *Starlink-3042*) with real-time text search, type filtering (*Satellites* vs *Debris*), and risk level filtering (*LOW*, *MEDIUM*, *HIGH*).
-- **Object Inspector & Decision Support**: Slide-over inspector panel calculating combined Random Forest ML probability & physics-based encounter metrics via backend REST API `/api/analyze`.
-- **Live Conjunction Alerts**: Real-time demo alert feed highlighting high-risk close approach events.
-- **Development Roadmap**: Visually distinct roadmap section outlining planned future expansion modules with interactive status modals.
+The Python backend uses the standard library. The browser needs internet access for orbital elements and JavaScript dependencies. Run the backend tests with Python 3 and the encounter tests with Node.js.
 
----
-
-## 🗺️ Development Roadmap
-
-| Module | Status |
-|---|---|
-| Dashboard Overview & Navigation | ✅ Implemented |
-| End-to-End Processing Pipeline | ✅ Implemented |
-| Sample Catalog Tracking (15 objects) | ✅ Implemented |
-| 3D Orbit Visualization (Three.js) | ✅ Implemented |
-| ML + Physics Risk Model | ✅ Implemented |
-| Advisory Operator Guidance | ✅ Implemented |
-| Real-Time TLE Synchronization | 🔒 Future Phase |
-| SGP4 Numerical Orbit Propagation | 🔒 Future Phase |
-| AI Optical/Radar Debris Classifier | 🔒 Future Phase |
-| Foster-1992 Collision Probability | 🔒 Future Phase |
-| Autonomous Avoidance Maneuver Planner | 🔒 Future Phase |
-
----
-
-## 🔬 Backend & Technical Methodology
-
-The backend (`app.py`) is standard-library pure Python with **zero third-party package dependencies**.
-
-### Risk Calculation Formula
-1. **Machine Learning Ensemble**: 31 randomized shallow decision trees trained on bootstrap samples evaluate miss distance, relative speed, time to closest approach (TCA), and uncertainty radius.
-2. **Physics Proximity Metric**:
-   $$d_{\text{norm}} = \frac{\text{miss\_distance}}{\text{uncertainty} + \text{hard\_body\_radius}}$$
-   $$\text{proximity} = \exp(-0.5 \cdot d_{\text{norm}}^2)$$
-3. **Combined Priority Risk Score**:
-   $$\text{Combined Risk} = 0.65 \cdot \text{ML\_Probability} + 0.35 \cdot \text{Physics\_Score}$$
-
----
-
-## 📁 Repository Structure
-
-```text
-space-debris/
-├── app.py                 # Pure Python HTTP Server & REST API endpoints
-├── index.html             # Single-page UI with Three.js visualization
-├── start_dashboard.bat    # Windows launcher batch script
-├── README.md              # Documentation & Roadmap
-├── data/
-│   └── sample_events.csv  # 15-record sample orbital catalog
+```bash
+python3 -B -m unittest discover -s tests
+node tests/encounter.test.js
 ```
