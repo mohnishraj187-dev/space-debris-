@@ -17,7 +17,7 @@ _cache = {"at": 0, "data": {}}
 
 
 def catalog_rows():
-    return [dict(norad_id=n) for n in ('25544','20580','46984','39084','47291')]
+    return [dict(norad_id=n) for n in ('25544','20580','46984','39084','47291','62394','57175','60237')]
 
 
 def parse_feed(lines, group=None):

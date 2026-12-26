@@ -3,6 +3,86 @@ const HealthUI=(()=>{
   const source=get('health-source'), search=get('health-search'), form=get('life-form');
   const mode=get('life-mode'),control=get('life-control');
   let records=[],selected=null;
+  let lastCheck=0, fetching=false, missions={}, offline=false;
+  const utc=t=>new Date(t).toISOString().slice(0,19).replace('T',' ');
+  function selectedTelemetry() {
+    const out=get('spacecraft-status');
+    if (!selected || selected.demo) {out.textContent='';return;}
+    const mission=missions[selected.id];
+    if (!mission?.readings.length) {
+      out.textContent=fetching?'Checking telemetry…':offline?'Telemetry service unavailable.':'No public telemetry connected for this object.';
+      return;
+    }
+    out.textContent='SatNOGS · '+mission.readings.map(r=>r.label+' '+r.value+' '+r.unit).join(' · ')+
+      (offline?' · cached':'')+' · See reception times above. Operational health unknown.';
+  }
+  function drawTelemetry() {
+    const grid=get('telemetry-grid');
+    grid.replaceChildren();
+    const available=Object.values(missions).filter(m=>m.readings.length).length;
+    get('telemetry-status').textContent=offline?'Feed unavailable · check timestamps':available+' spacecraft reporting in 30 days';
+    if(!available) grid.textContent='No recent telemetry available. Automatic retry scheduled.';
+    for(const [id,mission] of Object.entries(missions)) {
+      if(!mission.readings.length) continue;
+      const card=document.createElement('article');
+      card.className='table-section';
+      const title=document.createElement('div');
+      title.className='telemetry-head';
+      const name=document.createElement('strong');
+      name.textContent=mission.name+' · '+id;
+      const link=document.createElement('a');
+      link.textContent='SatNOGS ↗';
+      link.href=mission.source;
+      link.target='_blank';
+      link.rel='noopener';
+      title.append(name,link);
+      const values=document.createElement('div');
+      values.className='health-values';
+      for(const r of mission.readings) {
+        const field=document.createElement('div');
+        const label=document.createElement('small'), value=document.createElement('b'), at=document.createElement('small');
+        label.textContent=r.label;
+        value.textContent=r.value+' '+r.unit;
+        at.textContent=utc(r.received);
+        if(Date.now()-r.received>86400000) {
+          at.style.color='var(--accent-amber)';
+          at.textContent+=' · over 24h old';
+        }
+        field.append(label,value,at);
+        values.appendChild(field);
+      }
+      const focus=document.createElement('button');
+      focus.className='btn-action';
+      focus.disabled=!records.some(o=>o.id===id);
+      focus.textContent=focus.disabled?'Orbit unavailable':'View orbital trend';
+      focus.onclick=()=>{
+        source.value='catalog';
+        search.value=id;
+        render();
+        get('health-detail').scrollIntoView({block:'center'});
+      };
+      card.append(title,values,focus);
+      grid.appendChild(card);
+    }
+    selectedTelemetry();
+  }
+  async function loadTelemetry() {
+    if(fetching || Date.now()-lastCheck<900000) return;
+    fetching=true;
+    try {
+      const res=await fetch('/api/telemetry',{signal:AbortSignal.timeout(18000)});
+      if(!res.ok) throw Error('No telemetry');
+      const data=await res.json();
+      offline=data.offline;
+      if(!offline || !Object.keys(missions).length) missions=data.missions;
+    } catch {offline=true}
+    finally {fetching=false;lastCheck=Date.now();drawTelemetry()}
+  }
+  function checkTelemetry() {
+    if(!document.hidden && get('tab-health').classList.contains('active')) loadTelemetry();
+  }
+  setInterval(checkTelemetry,30000);
+  document.addEventListener('visibilitychange',checkTelemetry);
   const examples=()=>[
     ['A','Drifting LEO',410,-.55],['B','Gradual decline',625,-.18],
     ['C','Stable GEO',35793,.001],['D','Orbit raise',720,.02]
@@ -49,6 +129,7 @@ const HealthUI=(()=>{
   function choose(item,tr) {
     if(selected?.id!==item.id) form.reset();
     selected=item;
+    selectedTelemetry();
     get('health-detail').style.display='flex';
     for(const row of get('health-rows').children) row.classList.toggle('selected',row===tr);
     get('health-title').replaceChildren();
@@ -131,9 +212,10 @@ const HealthUI=(()=>{
   form.oninput=calculate;
   form.onchange=calculate;
   form.onsubmit=e=>e.preventDefault();
-  return {refresh(catalog) {
+  return {loadTelemetry,refresh(catalog) {
     const now=Date.now();
     records=catalog.filter(o=>o.type==='SATELLITE').map(o=>L.fromCatalog(o,now));
     render();
+    if(lastCheck) drawTelemetry();
   }};
 })();

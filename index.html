@@ -773,6 +773,12 @@
       50% { opacity: 0.3; }
     }
     #tab-health {font-size:13px;line-height:1.6}
+    #telemetry-grid {display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr))}
+    #telemetry-grid article {padding:16px;gap:12px}
+    #telemetry-grid small,#telemetry-info {display:block;font-size:11px;color:var(--text-muted)}
+    #telemetry-grid b {color:var(--accent-cyan)}
+    .telemetry-head {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    #tab-health a {color:var(--accent-cyan)}
     .health-layout {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(370px,1fr);gap:18px;align-items:start}
     .health-layout .table-section {min-width:0}
     .health-layout .table-container {max-height:660px;overflow:auto}
@@ -1142,6 +1148,14 @@
 
     <div id="tab-health" class="tab-content">
       <div>
+        <div class="telemetry-head"><h2 style="font-size:18px">Spacecraft telemetry</h2>
+          <span class="badge badge-sat" id="telemetry-status">Connecting to SatNOGS</span></div>
+        <p id="telemetry-info">Latest decoded readings · UTC reception times · checks every 15 min. Values may come from different passes.
+          <a href="https://db.satnogs.org/about/" target="_blank" rel="noopener">SatNOGS contributors</a> · converted units ·
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
+      </div>
+      <div id="telemetry-grid" aria-live="polite">Loading public sensor readings…</div>
+      <div>
         <h2 style="font-size:18px">Orbital health &amp; end-of-life scenarios</h2>
         <p id="health-note">Lower scores indicate larger orbital changes. Planned maneuvers can change a healthy orbit. Battery, fuel, communications and control status require operator telemetry.</p>
       </div>
@@ -1166,6 +1180,7 @@
         </section>
         <section id="health-detail" class="table-section">
           <div id="health-title">Select a satellite</div>
+          <small id="spacecraft-status"></small>
           <div id="health-plot"></div>
           <div id="health-metrics" class="health-values"></div>
           <div id="health-advice" class="health-callout"></div>
@@ -1959,6 +1974,7 @@ Published Pc · ${pcLabel({pc:d.published_pc})} (${d.published_pc.toExponential(
       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
 
       if (el) el.classList.add('active');
+      if (tabId==='health') HealthUI.loadTelemetry();
       const target = document.getElementById('tab-' + tabId);
       if (target) target.classList.add('active');
 

@@ -6,10 +6,13 @@ from api.analyze import FEATURES, analyze
 from api.probability import handler as ProbabilityHandler
 from api.events import dataset_events
 from api.orbits import live_orbits
+from api.telemetry import handler as TelemetryHandler
 
 HTML=Path(__file__).with_name("index.html").read_text()
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/api/telemetry":
+            return TelemetryHandler.do_GET(self)
         if self.path == "/api/probability":
             return ProbabilityHandler.do_GET(self)
         if self.path in ("/encounter.js", "/screen-worker.js", "/covariance.js", "/physics.js", "/priority-model.js", "/uncertainty.js", "/lifecycle.js", "/health-ui.js"):

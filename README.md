@@ -12,7 +12,7 @@
 
 | Feed | What the dashboard requests |
 |---|---|
-| Individual objects | NORAD IDs [25544 (ISS)](https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE), [20580 (Hubble)](https://celestrak.org/NORAD/elements/gp.php?CATNR=20580&FORMAT=TLE), [46984](https://celestrak.org/NORAD/elements/gp.php?CATNR=46984&FORMAT=TLE), [39084](https://celestrak.org/NORAD/elements/gp.php?CATNR=39084&FORMAT=TLE) and [47291](https://celestrak.org/NORAD/elements/gp.php?CATNR=47291&FORMAT=TLE) |
+| Individual objects | NORAD IDs [25544 (ISS)](https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE), [20580 (Hubble)](https://celestrak.org/NORAD/elements/gp.php?CATNR=20580&FORMAT=TLE), [46984](https://celestrak.org/NORAD/elements/gp.php?CATNR=46984&FORMAT=TLE), [39084](https://celestrak.org/NORAD/elements/gp.php?CATNR=39084&FORMAT=TLE) [47291](https://celestrak.org/NORAD/elements/gp.php?CATNR=47291&FORMAT=TLE), 62394, 57175 and 60237 |
 | [Weather satellites](https://celestrak.org/NORAD/elements/gp.php?GROUP=weather&FORMAT=TLE) | Up to 110 unique objects |
 | [Iridium 33 debris](https://celestrak.org/NORAD/elements/gp.php?GROUP=iridium-33-debris&FORMAT=TLE) | Up to 110 individually cataloged fragments |
 
@@ -40,6 +40,14 @@ The [collector](tools/collect_orbits.py) fetches the public feeds and can supple
 Open **Inspect → Orbital elements & energy** for the instantaneous two-body elements derived from TEME position and velocity. Period, specific energy and apsis heights use a point-mass approximation. Apsis heights use a 6,371 km mean radius. Undefined circular or equatorial angles display as a dash. These osculating elements differ from the mean elements in a TLE.
 
 The Processing Pipeline tab checks Satellite.js against Vallado verification case 00005 at +360 minutes using the [verification TLE](https://github.com/brandon-rhodes/python-sgp4/blob/master/sgp4/SGP4-VER.TLE) and [reference states](https://github.com/brandon-rhodes/python-sgp4/blob/master/sgp4/tcppver.out). A pass checks implementation agreement for this state only. It gives no estimate of tracking accuracy.
+
+## Public spacecraft telemetry
+
+Open **Orbital Health → Spacecraft telemetry** for the latest available engineering readings from [CroCube](https://dashboard.satnogs.org/d/t8z2xsIHz/crocube) (62394), [CubeBel-2](https://dashboard.satnogs.org/d/dnpcsk94k/cubebel-2) (57175) and [GRBBeta](https://dashboard.satnogs.org/d/VvLqAFjSz/grbbeta) (60237). **View orbital trend** selects the corresponding NORAD ID when orbital elements are available.
+
+[api/telemetry.py](api/telemetry.py) uses fixed queries against the public SatNOGS dashboards. The visible tab checks about every 15 minutes. Each channel shows its own UTC reception time. The query looks back 30 days, highlights readings older than 24 hours and preserves available cached readings during outages. Receiver gaps do not imply a failed spacecraft. The readings are independent of the orbital index and propulsion assumptions. Mission telemetry limits, state of charge, remaining fuel and command availability cannot be established from these samples.
+
+Data from [SatNOGS contributors](https://db.satnogs.org/about/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Displayed data are selected, converted to engineering units using the linked dashboard mappings, and rounded. Adapted readings retain the same license.
 
 ## Orbital Health and disposal comparisons
 
