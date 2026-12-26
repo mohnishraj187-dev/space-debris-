@@ -44,7 +44,7 @@ function closestApproach(first, second, start, duration = 86400000, step = 30000
           boundary: best.t === start || best.t === end};
 }
 
-function screenCatalog(target, catalog, start, sgp4) {
+function screenCatalog(target, catalog, start, sgp4, progress = () => {}) {
   const state = object => t => sgp4.propagate(object.liveOrbit.satrec, new Date(t));
   const seen = new Set([String(target.norad_id)]);
   let nearest = null, screened = 0, failed = 0;
@@ -62,6 +62,7 @@ function screenCatalog(target, catalog, start, sgp4) {
         failed++;
         console.warn('Skipped orbit pair', id, error);
       }
+      progress(screened + failed);
     }
   }
   return {nearest, screened, failed};

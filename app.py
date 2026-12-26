@@ -12,8 +12,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/probability":
             return ProbabilityHandler.do_GET(self)
-        if self.path == "/encounter.js":
-            body = Path(__file__).with_name("encounter.js").read_bytes()
+        if self.path in ("/encounter.js", "/screen-worker.js"):
+            body = Path(__file__).with_name(self.path[1:]).read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "application/javascript")
             self.end_headers()

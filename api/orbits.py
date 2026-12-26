@@ -4,22 +4,20 @@ Only rows with a specific NORAD catalog number are requested. Generic debris
 cloud labels intentionally have no live TLE: assigning one arbitrarily would
 misrepresent the fragment's real position.
 """
-import csv
+from http.client import HTTPException
 from concurrent.futures import ThreadPoolExecutor
 import json
 import time
-from pathlib import Path
 from http.server import BaseHTTPRequestHandler
 from urllib.request import Request, urlopen
 
-DATA = Path(__file__).parent.parent / "data" / "sample_events.csv"
+GROUP_LIMIT = 110
 CACHE_SECONDS = 2 * 60 * 60
 _cache = {"at": 0, "data": {}}
 
 
 def catalog_rows():
-    with DATA.open(encoding="utf-8") as file:
-        return [row for row in csv.DictReader(file) if row.get("norad_id")]
+    return [dict(norad_id=n) for n in ('25544','20580','46984','39084','47291')]
 
 
 def parse_feed(lines, group=None):
@@ -28,7 +26,7 @@ def parse_feed(lines, group=None):
         if not first.startswith("1 ") or not second.startswith("2 "):
             continue
         number = first[2:7].strip()
-        if not number.isdecimal() or number != second[2:7].strip():
+        if len(first) < 68 or len(second) < 68 or not number.isdecimal() or number != second[2:7].strip():
             continue
         name = lines[idx-1] if idx and not lines[idx-1].startswith("2 ") else ""
         yield dict(norad_id=str(int(number)), tle1=first, tle2=second,
@@ -58,7 +56,7 @@ def live_orbits():
         for i,job in enumerate(jobs):
             try:
                 feed = job.result()
-            except (OSError, ValueError):
+            except (OSError, ValueError, HTTPException):
                 continue
             count = 0
             for record in feed:
@@ -68,13 +66,11 @@ def live_orbits():
                 if i < len(rows):
                     if number != rows[i]["norad_id"]:
                         continue
-                    key = rows[i]["event_id"]
-                else:
-                    key = "NORAD-" + number
+                key = "NORAD-" + number
                 results[key] = record
                 seen.add(number)
                 count += 1
-                if count >= 10:
+                if count >= GROUP_LIMIT:
                     break
     if results:
         _cache.update({"at": time.time(), "data": results})
