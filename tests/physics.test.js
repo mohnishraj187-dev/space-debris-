@@ -1,4 +1,4 @@
-const {elements,monteCarlo}=require('../physics.js');
+const {elements,monteCarlo,reviewPriority,pcLabel}=require('../physics.js');
 const assert = (ok,msg)=>{if(!ok) throw Error(msg)};
 const mu=398600.4418;
 const circ=elements({x:7000,y:0,z:0},{x:0,y:Math.sqrt(mu/7000),z:0});
@@ -14,3 +14,10 @@ const m=monteCarlo(input,rand);
 assert(Math.abs(m.p-(1-Math.exp(-.5)))<.005,'centered disk');
 const rare=monteCarlo({...input,relative_position_m:[1e6,0,0]},rand);
 assert(!rare.hits && rare.high>0 && rare.low===0,'zero hits interval');
+const model={bounds:[[0,10],[0,16],[0,24]],beta:[-1,0,0],cuts:[-8,-6,-4]};
+const pass={distanceKm:0.1,speedKmS:10,utcMs:3600000};
+assert(reviewPriority(pass,0,model).score===2,'percentile');
+assert(reviewPriority({...pass,boundary:true},0,model).reason,'boundary');
+assert(reviewPriority({...pass,distanceKm:100},0,model).reason,'range');
+assert(pcLabel({pc:0.00001862})==='0.001862%','percent');
+assert(pcLabel({below_floor:true})==='< 0.0000001%','floor');

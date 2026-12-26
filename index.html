@@ -1218,6 +1218,21 @@
       <div class="risk-box" id="screen-result" role="status" style="white-space:pre-line;font-size:12px;line-height:1.6"></div>
 
       <select hidden id="pass-picker" aria-label="Closest passes ranked by distance" class="select-filter"></select>
+      <section hidden id="review-panel" aria-label="Encounter assessment">
+        <div class="risk-box" style="font-size:12px;line-height:1.55">
+          <div class="detail-title">Encounter assessment</div>
+          <div class="detail-grid">
+            <div class="detail-item"><div class="detail-key">Collision probability</div><div class="detail-val" id="review-pc"></div></div>
+            <div class="detail-item"><div class="detail-key">AI review priority</div><div class="detail-val" id="review-rank"></div></div>
+          </div>
+          <div id="review-advice" role="status"></div>
+          <details><summary style="cursor:pointer;color:var(--accent-cyan)">How to read this score</summary>
+            <p>Experimental percentile among ESA training reports. A score of 95 places this geometry in the top 5% for review. It does not mean a 95% collision chance.</p>
+            <p>Shorter miss distance, lower speed and longer lead time raised the fitted rank. These are dataset associations. Recommendations use rules for data review only.</p>
+            <p>Held-out average precision 0.1435 versus 0.1378 for distance alone. Only 21 of 1,888 reports were flagged. Catalog predictions differ from ESA reports.</p>
+          </details>
+        </div>
+      </section>
       <details class="risk-box" id="pc-panel">
         <summary style="cursor:pointer">Collision probability · 2D Gaussian</summary>
         <p style="font-size:12px">Short, straight-line encounter with independent errors. Enter uncertainties for both objects and the sum of their radii. TLEs alone lack these inputs.</p>
@@ -1265,6 +1280,7 @@
   <!-- Three.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- SGP4 propagator for public TLE data -->
+  <script src="/priority-model.js"></script>
   <script src="/physics.js"></script>
   <script src="/encounter.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
@@ -1474,8 +1490,32 @@ Latitude ${(g.latitude*180/Math.PI).toFixed(3)}° · Longitude ${(g.longitude*18
     const pcMode = document.getElementById('pc-mode');
     const objects = ['Primary','Secondary'];
     let pcOrbit, pendingPropagation;
+    const assessment=document.getElementById('review-panel');
+    const pcReadout=document.getElementById('review-pc');
+    const reviewAdvice=document.getElementById('review-advice');
+    let baseAdvice='';
+    function displayAssessment(pass,start,failed,partner) {
+      const rank=document.getElementById('review-rank');
+      const model=typeof priorityModel==='undefined'?null:priorityModel;
+      const rating=model?reviewPriority(pass,start,model):{reason:'Ranking model unavailable.'};
+      rank.textContent=rating.reason?'Unavailable':rating.score+'/100 · '+rating.band;
+      rank.style.color=rating.score>=95?'var(--accent-amber)':'var(--accent-cyan)';
+      const stale=[selectedObject,partner].some(o=>Math.abs((o.liveOrbit.satrec.jdsatepoch-2440587.5)*86400000-start)>72*3600000);
+      const notes=[];
+      if(failed) notes.push('Incomplete scan. Recheck failed pairs.');
+      if(stale) notes.push('Check element age and rescan with updated data.');
+      notes.push(rating.reason || (rating.score>=95?'Prioritize independent tracking confirmation and request an updated conjunction report.':
+        rating.score>=75?'Compare this pass with the latest conjunction report.':'Monitor updated orbital elements and rescan when they change.'));
+      baseAdvice=notes.join(' ');
+      reviewAdvice.textContent=baseAdvice;
+      pcReadout.textContent=pass.boundary?'No interior TCA':'Needs covariance';
+      assessment.hidden=false;
+    }
+
     function cancelPropagation() {
       pcRevision++;
+      pcReadout.textContent=pcState?'Needs covariance':'Unavailable';
+      reviewAdvice.textContent=baseAdvice;
       if (pendingPropagation) pendingPropagation();
       pcResult.textContent = '';
     }
@@ -1543,7 +1583,7 @@ Latitude ${(g.latitude*180/Math.PI).toFixed(3)}° · Longitude ${(g.longitude*18
         const example = {relative_position_m:[0,0,0], relative_velocity_mps:[0,0,8000],
           combined_radius_m:10, primary_m2:covariance, secondary_m2:covariance};
         const result=await probability(example);
-        output.textContent = 'Synthetic Pc · '+result.pc.toPrecision(6)+'\n'+samplingReport(example);
+        output.textContent = 'Synthetic Pc · '+pcLabel(result)+'\n'+samplingReport(example);
       } catch (e) {output.textContent = e.message}
     }
 
@@ -1568,7 +1608,9 @@ Latitude ${(g.latitude*180/Math.PI).toFixed(3)}° · Longitude ${(g.longitude*18
           secondary_m2:matrices[1],combined_radius_m:Number(values.get('radius'))};
         const result=await probability(payload);
         if (revision !== pcRevision) return;
-        const value = result.below_floor ? '< 1e-9' : result.pc.toPrecision(6);
+        const value=pcLabel(result);
+        pcReadout.textContent=value+' · conditional';
+        reviewAdvice.textContent=baseAdvice+' Check both covariance sources and the combined radius before relying on this estimate.';
         pcResult.textContent = `Pc ${value} · conditional on entered data
 Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join(' / ')}`;
         pcResult.textContent += '\n'+samplingReport(payload);
@@ -1584,6 +1626,7 @@ Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join('
     };
 
     function clearEncounter() {
+      assessment.hidden=true;
       for (const id of ['miss','relvel','tca','unc']) document.getElementById('p-'+id).innerText = '—';
     }
 
@@ -1660,6 +1703,7 @@ Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join('
       } else {
         resetPc(null,'Minimum at the search boundary. No confirmed interior TCA.');
       }
+      displayAssessment(nearest,start,failed,partner);
     }
 
     async function replayCARA() {
@@ -1671,8 +1715,8 @@ Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join('
         const d = await response.json();
         output.textContent = `Miss distance · ${d.distance_m.toFixed(0)} m
 Relative speed · ${d.speed_mps.toFixed(0)} m/s
-Calculated Pc · ${d.pc.toExponential(5)}
-Published Pc · ${d.published_pc.toExponential(3)}`;
+Calculated Pc · ${pcLabel(d)} (${d.pc.toExponential(5)})
+Published Pc · ${pcLabel({pc:d.published_pc})} (${d.published_pc.toExponential(3)})`;
       } catch { output.textContent = 'Historical replay unavailable.'; }
     }
 

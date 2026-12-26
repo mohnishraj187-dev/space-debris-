@@ -60,4 +60,24 @@ function verifySGP4(lib) {
   return Math.hypot(r.x+7154.03120202,r.y+3783.17682504,r.z+3536.19412294)<1e-5 &&
     Math.hypot(v.x-4.741887409,v.y+4.151817765,v.z+2.093935425)<1e-7;
 }
-if(typeof module!=='undefined') module.exports={elements,monteCarlo,verifySGP4};
+
+
+// Experimental ranking of reported encounters, never a probability of impact.
+function reviewPriority(pass,start,model) {
+  if (pass.boundary) return {reason:'Minimum at the search boundary. Extend coverage before interpreting this pass.'};
+  const features=[Math.log1p(pass.distanceKm*1000),pass.speedKmS,(pass.utcMs-start)/3600000];
+  const names=['Miss distance','Relative speed','Lead time'];
+  const outside=features.findIndex((x,i)=>!Number.isFinite(x)||x<model.bounds[i][0]||x>model.bounds[i][1]);
+  if (outside>=0) return {reason:names[outside]+' outside training range. Verify the geometry independently.'};
+  const raw=features.reduce((sum,x,i)=>sum+x*model.beta[i],0);
+  const score=model.cuts.filter(c=>raw>=c).length;
+  return {score,band:score>=95?'High':score>=75?'Elevated':'Routine'};
+}
+
+function pcLabel(result) {
+  if (result.below_floor) return '< 0.0000001%';
+  const percent=result.pc*100;
+  return (percent<100 && Number(percent.toPrecision(5))===100?'> 99.999%':Number(percent.toPrecision(5))+'%');
+}
+
+if(typeof module!=='undefined') module.exports={elements,monteCarlo,verifySGP4,reviewPriority,pcLabel};

@@ -82,3 +82,13 @@ node tests/encounter.test.js
 node tests/covariance.test.js
 node tests/physics.test.js
 ```
+
+## Experimental AI review priority
+
+The inspector ranks the selected pass against [ESA Kelvins training reports](https://kelvins.esa.int/collision-avoidance-challenge/data/). The displayed percentile is a review aid. Only the encounter-plane calculation produces a collision percentage. Recommendations are rule-based. No score authorizes a maneuver or establishes safety.
+
+We selected the latest report per event within 24 hours of closest approach and classified whether that report's log10 risk reached −6. This differs from [ESA’s advance forecasting task](https://kelvins.esa.int/collision-avoidance-challenge/scoring/). A class-balanced logistic regression uses log(1 + miss distance in metres), relative speed in km/s and hours to encounter. The model ranks 7,557 training events using percentile cutoffs. The UI labels the top 5% high priority and the next 20% elevated. These are display choices. Boundary minima and inputs outside the training ranges receive no score.
+
+On a seeded stratified holdout of 1,888 events (21 positives), average precision was 0.1435 versus 0.1378 for ranking by distance alone. This modest gain on selected historical reports does not establish performance on live TLE predictions. No collision outcomes or operational action labels were used. The legacy synthetic model is separate.
+
+Rebuild the model from the [ESA training ZIP](https://kelvins.esa.int/media/public/competitions/collision-avoidance-challenge/train_data.zip) with `python3 tools/train_priority.py /path/to/train_data.zip`. Only coefficients, cutoffs and summary statistics are stored in priority-model.js.
