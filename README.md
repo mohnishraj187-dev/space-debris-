@@ -31,6 +31,12 @@ The backend deduplicates NORAD IDs. The browser checks that each record can prod
 
 TLEs alone provide no position covariance. For an interior closest approach, the inspector accepts both objects’ TEME position covariance matrices at that time (m²) and the sum of their hard-body radii (m). [api/probability.py](api/probability.py) projects independent Gaussian errors onto the encounter plane and integrates over the collision disk. This approximation assumes a short encounter with nearly straight relative motion.
 
+### Propagating uncertainty to closest approach
+
+In **Inspect → Collision probability**, choose **Propagate 1σ errors from scan start**. Supply the standard deviations of X, Y, Z (m) and VX, VY, VZ (m/s) for each object at the displayed scan start, plus a combined radius (m). Use the direct matrix option instead if you already have position covariances at closest approach.
+
+[covariance.js](covariance.js) starts with independent Cartesian errors and propagates each object's 6×6 covariance using $P(t)=\Phi P_0\Phi^T$. It integrates the linearized point-mass gravity equations along each SGP4 trajectory with fourth-order Runge–Kutta steps of at most 10 seconds. The upper-left 3×3 blocks feed the encounter-plane calculation. The model omits process noise, initial correlations, drag uncertainty and higher-order gravity effects on errors. It approximates TEME as inertial over the scan. Results depend on user assumptions and are unsuitable for operational risk assessment.
+
 The **Probability Lab** keeps two examples separate from the current catalog.
 
 - **NASA CARA replay.** The [archived Hubble–Diamant R/B conjunction message](https://github.com/nasa/CARA_Analysis_Tools/blob/master/DataFiles/PcTestCaseCDMs/000020580_conj_000002017_20230613_001923_20230608_063715.cdm) gives states and covariances for 13 June 2023. The replay converts each local covariance into the shared EME2000 frame. The calculated probability of 1.86223 × 10⁻⁵ agrees with the published 1.862 × 10⁻⁵ at its reported precision.
@@ -65,4 +71,5 @@ The Python backend uses the standard library. The browser needs internet access 
 ```bash
 python3 -B -m unittest discover -s tests
 node tests/encounter.test.js
+node tests/covariance.test.js
 ```

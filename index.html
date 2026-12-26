@@ -1234,10 +1234,17 @@
 
       <details class="risk-box" id="pc-panel">
         <summary style="cursor:pointer">Collision probability · 2D Gaussian</summary>
-        <p style="font-size:12px">Short, straight-line encounter with independent errors. Supply both TEME position covariances at the displayed time (m²) and the sum of the radii (m). TLEs alone lack these inputs.</p>
+        <p style="font-size:12px">Short, straight-line encounter with independent errors. Enter uncertainties for both objects and the sum of their radii. TLEs alone lack these inputs.</p>
         <p id="pc-source" style="font-size:12px"></p>
         <form id="pc-form">
           <fieldset id="pc-fields" disabled style="border:none;padding:0;margin:0">
+            <label>Uncertainty input
+              <select id="pc-mode" class="select-filter" style="width:100%;margin:8px 0">
+                <option value="direct">Position covariance at closest approach</option>
+                <option value="propagate">Propagate 1σ errors from scan start</option>
+              </select>
+            </label>
+            <p id="pc-note" style="line-height:1.5;margin-bottom:10px"></p>
             <div id="covariances"></div>
             <label>Combined radius (m)<input required type="number" min="0" step="any" name="radius" placeholder="Enter radius"></label>
             <button class="btn-action" type="submit">Calculate Pc</button>
@@ -1440,19 +1447,51 @@
     let pcState, pcRevision = 0;
     const pcForm = document.getElementById('pc-form');
     const pcResult = document.getElementById('pc-result');
-    const axes = ['XX','YY','ZZ','XY','XZ','YZ'];
-    document.getElementById('covariances').innerHTML = ['Primary','Secondary'].map(key =>
-      `<strong>${key} · TEME covariance (m²)</strong><div class="cov-grid">${axes.map(axis =>
-        `<label>${axis}<input type="number" required step="any" aria-label="${key} ${axis}" name="${key}${axis}"></label>`).join('')}</div>`).join('');
-    pcForm.oninput = () => { pcRevision++; pcResult.textContent = ''; };
-
-    function resetPc(state = null, label = 'Waiting for an interior closest approach.') {
+    const pcMode = document.getElementById('pc-mode');
+    const objects = ['Primary','Secondary'];
+    let pcOrbit, pendingPropagation;
+    function cancelPropagation() {
       pcRevision++;
-      pcState = state;
+      if (pendingPropagation) pendingPropagation();
       pcResult.textContent = '';
+    }
+    function renderPcFields() {
+      const forward = pcMode.value === 'propagate';
+      const axes = forward ? ['X','Y','Z','VX','VY','VZ'] : ['XX','YY','ZZ','XY','XZ','YZ'];
+      document.getElementById('pc-note').textContent = forward && pcOrbit ?
+        `Scan start · ${new Date(pcOrbit.start).toISOString()}. Enter independent TEME 1σ errors. X/Y/Z in m, VX/VY/VZ in m/s. Approximate point-mass gravity along SGP4 paths. No process noise or initial correlations.` :
+        'Both position matrices in TEME at closest approach (m²). Enter the six independent entries.';
+      document.getElementById('covariances').innerHTML = objects.map(key =>
+        `<strong>${key}</strong><div class="cov-grid">${axes.map(axis =>
+          `<label>${axis}<input type="number" required step="any" aria-label="${key} ${axis}" name="${key}${axis}"></label>`).join('')}</div>`).join('');
+    }
+    pcMode.onchange = renderPcFields;
+    pcForm.oninput = cancelPropagation;
+
+    function resetPc(state = null, label = 'Waiting for an interior closest approach.', orbit = null) {
+      cancelPropagation();
+      pcState = state;
+      pcOrbit = orbit;
       document.getElementById('pc-source').textContent = label;
       pcForm.reset();
+      renderPcFields();
       document.getElementById('pc-fields').disabled = !state;
+    }
+
+    function transport(sigmas) {
+      return new Promise((resolve,reject) => {
+        const worker = new Worker('/screen-worker.js');
+        const finish = (error,matrices) => {
+          worker.terminate();
+          pendingPropagation = null;
+          if (error) reject(new Error(error));
+          else resolve(matrices);
+        };
+        pendingPropagation = () => finish('Cancelled');
+        worker.onerror = () => finish('Propagation worker unavailable');
+        worker.onmessage = ({data}) => finish(data.error,data.matrices);
+        worker.postMessage({...pcOrbit,mode:'covariance',sigmas});
+      });
     }
 
     async function probability(data) {
@@ -1478,20 +1517,32 @@
     pcForm.onsubmit = async event => {
       event.preventDefault();
       if (!pcState) return;
-      const revision = ++pcRevision;
+      cancelPropagation();
+      const revision = pcRevision;
       const values = new FormData(pcForm);
       function matrix(key) {
-        const [xx,yy,zz,xy,xz,yz] = axes.map(axis => Number(values.get(key+axis)));
+        const [xx,yy,zz,xy,xz,yz] = ['XX','YY','ZZ','XY','XZ','YZ'].map(axis => Number(values.get(key+axis)));
         return [[xx,xy,xz],[xy,yy,yz],[xz,yz,zz]];
       }
       pcResult.textContent = 'Integrating…';
       try {
-        const result = await probability({...pcState,primary_m2:matrix('Primary'),
-          secondary_m2:matrix('Secondary'),combined_radius_m:Number(values.get('radius'))});
+        const forward = pcMode.value === 'propagate';
+        if (forward) pcResult.textContent = 'Propagating both covariance matrices…';
+        const matrices = forward ? await transport(objects.map(key =>
+          ['X','Y','Z','VX','VY','VZ'].map(axis => Number(values.get(key+axis))))) : objects.map(matrix);
+        if (revision !== pcRevision) return;
+        const result = await probability({...pcState,primary_m2:matrices[0],
+          secondary_m2:matrices[1],combined_radius_m:Number(values.get('radius'))});
         if (revision !== pcRevision) return;
         const value = result.below_floor ? '< 1e-9' : result.pc.toPrecision(6);
         pcResult.textContent = `Pc ${value} · conditional on entered data
 Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join(' / ')}`;
+        if (forward) {
+          pcResult.textContent += '\nPredicted 1σ at closest approach (X / Y / Z, m)';
+          matrices.forEach((m,i) => {
+            pcResult.textContent += '\n'+objects[i]+' · '+m.map((row,j) => Math.sqrt(row[j]).toPrecision(4)).join(' / ');
+          });
+        }
       } catch (error) {
         if (revision === pcRevision) pcResult.textContent = 'Pc unavailable · ' + error.message;
       }
@@ -1556,7 +1607,8 @@ Principal σ (m) · ${result.principal_sigma_m.map(x => x.toPrecision(4)).join('
       if (!nearest.boundary) {
         const {relative_position_m, relative_velocity_mps} = nearest;
         resetPc({relative_position_m, relative_velocity_mps},
-          `NORAD ${selectedObject.norad_id} / ${nearest.id} · ${time} · user-supplied uncertainties`);
+          `NORAD ${selectedObject.norad_id} / ${nearest.id} · ${time} · user-supplied uncertainties`,
+          {start,end:nearest.utcMs,records:[selectedObject.liveOrbit.satrec,partner.liveOrbit.satrec]});
       } else {
         resetPc(null,'Minimum at the search boundary. No confirmed interior TCA.');
       }
