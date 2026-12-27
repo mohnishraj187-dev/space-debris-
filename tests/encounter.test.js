@@ -29,3 +29,16 @@ const wave = t => ({position:{x:Math.cos(t/10000),y:1,z:0},
 const multi = closestApproach(origin,wave,0,100000);
 check(multi.passes.length===3,'three interior minima');
 check(Math.abs(multi.passes[1].utcMs-47124)<=1,'second pass time');
+
+{
+  const pairs=require('../encounter.js').screenPairs;
+  const catalog=[1,2,3,1,4].map(norad_id=>({norad_id,liveOrbit:{satrec:{id:norad_id}}}));
+  let count=0;
+  const result=pairs(catalog,0,6,{propagate({id},date){
+    if(id===4) return false;
+    return line(id*100,id,-id)(+date);
+  }},done=>count=done);
+  check(count===6 && result.failed===3 && result.rows.length===3,'unique pairs and invalid states');
+  check(result.rows[0].distanceKm===1 && result.rows[2].distanceKm===2,'sorted minima');
+  check(result.rows.every(r=>r.utcMs===100000 && !r.boundary),'interior closest times');
+}

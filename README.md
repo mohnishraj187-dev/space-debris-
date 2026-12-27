@@ -133,3 +133,9 @@ We selected the latest report per event within 24 hours of closest approach and 
 On a seeded stratified holdout of 1,888 events (21 positives), average precision was 0.1435 versus 0.1378 for ranking by distance alone. This modest gain on selected historical reports does not establish performance on live TLE predictions. No collision outcomes or operational action labels were used. The legacy synthetic model is separate.
 
 Rebuild the model from the [ESA training ZIP](https://kelvins.esa.int/media/public/competitions/collision-avoidance-challenge/train_data.zip) with `python3 tools/train_priority.py /path/to/train_data.zip`. Only coefficients, cutoffs and summary statistics are stored in priority-model.js.
+
+### Conjunction Risk
+
+Select 6, 12, 24 or 48 hours and click **Scan all pairs**. A browser worker compares each unique NORAD pair once, including debris pairs, reusing SGP4 states on the 30-second grid. The dashboard shows up to 50 pairs by smallest predicted separation. CSV includes every successful pair's minimum and the scan window. Check the failure count for incomplete coverage. Cancel stops the worker. Catalog replacement clears old results.
+
+A window-edge minimum can fall closer outside the scan. Sampling and propagation errors can hide encounters. Distance alone cannot establish collision probability or justify a maneuver.

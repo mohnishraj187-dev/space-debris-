@@ -96,3 +96,37 @@ function screenCatalog(target, catalog, start, sgp4, progress = () => {}) {
 }
 
 if (typeof module !== 'undefined') module.exports = {closestApproach, screenCatalog};
+
+// Shared time grid across pairs. Keep refinement samples local to each pass.
+function screenPairs(catalog,start,hours,sgp4,progress=()=>{}) {
+  if (![6,12,24,48].includes(hours)) throw new RangeError('Invalid hours');
+  const duration=hours*3600000;
+  const objects=new Map();
+  for(const {norad_id,liveOrbit} of catalog) {
+    const id=String(norad_id);
+    if (!norad_id || !liveOrbit?.satrec || objects.has(id)) continue;
+    const grid=[];
+    const propagate=t=>sgp4.propagate(liveOrbit.satrec,new Date(t));
+    objects.set(id,t=>{
+      const index=(t-start)/30000;
+      if (!Number.isInteger(index)) return propagate(t);
+      return grid[index] ??= propagate(t);
+    });
+  }
+  const ids=[...objects.keys()], total=ids.length*(ids.length-1)/2;
+  const rows=[];
+  let failed=0,done=0;
+  for(let i=0;i<ids.length;i++) {
+    for(let j=i+1;j<ids.length;j++) {
+      const a=ids[i],b=ids[j];
+      try {
+        const {utcMs,distanceKm,speedKmS,boundary}=closestApproach(objects.get(a),objects.get(b),start,duration);
+        rows.push({a,b,utcMs,distanceKm,speedKmS,boundary});
+      } catch { failed++; }
+      if (++done%50===0 || done===total) progress(done,total);
+    }
+  }
+  rows.sort((a,b)=>a.distanceKm-b.distanceKm);
+  return {rows,failed,total};
+}
+if (typeof module !== 'undefined') module.exports.screenPairs=screenPairs;

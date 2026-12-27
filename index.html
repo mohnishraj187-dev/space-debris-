@@ -845,9 +845,7 @@
       <button class="nav-tab" onclick="switchTab('orbital', this)">Orbital View</button>
       <button class="nav-tab" onclick="switchTab('health', this)">Orbital Health</button>
       <button class="nav-tab" onclick="switchTab('roadmap', this)">Development Roadmap</button>
-      <button class="nav-tab locked-tab" onclick="showLockedModal('Conjunction Analysis Module (CAM)')">
-        Conjunction Risk <span class="locked-tag">Locked</span>
-      </button>
+      <button class="nav-tab" id="risk-tab" onclick="switchTab('risk', this)">Conjunction Risk</button>
       <button class="nav-tab locked-tab" onclick="showLockedModal('Autonomous Maneuver Planner')">
         Maneuver Planning <span class="locked-tag">Locked</span>
       </button>
@@ -1226,12 +1224,33 @@
       </div>
     </div>
 
+    <div id="tab-risk" class="tab-content">
+      <h2>Which objects will pass closest?</h2>
+      <p>Compare every pair in the loaded catalog. A smaller gap means a closer predicted pass. Collision probability also needs orbit uncertainties and object sizes.</p>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <label>Look ahead <select class="select-filter" id="pair-hours">
+          <option value="6">6 hours</option><option value="12">12 hours</option>
+          <option value="24">24 hours</option><option value="48">48 hours</option>
+        </select></label>
+        <button class="btn-action" id="pair-run">Scan all pairs</button>
+        <button class="btn-action" id="pair-export" hidden>Download all results · CSV</button>
+      </div>
+      <p id="pair-status" role="status" style="color:var(--accent-cyan)">Start a scan to see the 50 closest pairs. Longer windows take more time.</p>
+      <div class="table-container" style="overflow:auto" id="pair-table" hidden>
+        <table>
+          <thead><tr><th>First object</th><th>Second object</th><th>Closest gap</th><th>When · UTC</th><th>Relative speed</th></tr></thead>
+          <tbody id="pair-body"></tbody>
+        </table>
+      </div>
+      <small style="color:var(--text-muted)">One minimum per pair, including debris pairs. A window edge means the objects may come closer outside the scan. SGP4 estimates can miss passes. For education only.</small>
+    </div>
+
     <!-- DEVELOPMENT ROADMAP TAB -->
     <div id="tab-roadmap" class="tab-content">
       <div style="display:flex; flex-direction:column; gap:8px">
         <h2 style="font-size:18px; font-weight:700; color:#fff">SYSTEM DEVELOPMENT ROADMAP</h2>
         <p style="color:var(--text-muted); font-size:13px">
-          The inspector screens one object against the catalog. Catalog-wide assessments and avoidance planning remain separate future modules.
+          The inspector screens one object against the catalog. Conjunction Risk compares all pairs. Avoidance planning remains a future module.
         </p>
       </div>
 
@@ -1268,9 +1287,9 @@
           <p style="font-size:12px; color:var(--text-muted)">Deep neural networks for optical/radar signature classification and fragment origin determination. (Coming Soon)</p>
         </div>
 
-        <div class="roadmap-card locked" onclick="showLockedModal('Full Conjunction Assessment (CAM)')">
-          <span class="roadmap-status status-lock">🔒 FUTURE PHASE</span>
-          <h3 style="font-size:14px; font-weight:600; color:#fff">Full Conjunction Assessment</h3>
+        <div class="roadmap-card implemented" onclick="document.getElementById('risk-tab').click()">
+          <span class="roadmap-status">AVAILABLE</span>
+          <h3 style="font-size:14px; font-weight:600; color:#fff">Conjunction Risk</h3>
           <p style="font-size:12px; color:var(--text-muted)">Catalog-wide screening and ranked encounters across all unique pairs.</p>
         </div>
 
@@ -1505,6 +1524,7 @@
           shared.textContent+=' · Catalog refresh pending until the inspector closes.';
           return;
         }
+        resetPairs('Catalog updated. Start a scan to see the 50 closest pairs.');
         objectsData=next;
         selectedObject=null;
         status.textContent = `${objectsData.length} verified NORAD IDs · SGP4 predictions`;
@@ -1983,6 +2003,64 @@ Calculated Pc · ${pcLabel(d)} (${d.pc.toExponential(5)})
 Published Pc · ${pcLabel({pc:d.published_pc})} (${d.published_pc.toExponential(3)})`;
       } catch { output.textContent = 'Historical replay unavailable.'; }
     }
+
+    const pairElement=id=>document.getElementById('pair-'+id);
+    let pairWorker=null;
+    function resetPairs(message) {
+      pairWorker?.terminate();
+      pairWorker=null;
+      pairElement('run').textContent='Scan all pairs';
+      pairElement('hours').disabled=false;
+      pairElement('export').hidden=true;
+      pairElement('export').onclick=null;
+      pairElement('table').hidden=true;
+      pairElement('body').replaceChildren();
+      pairElement('status').textContent=message;
+    }
+    pairElement('hours').onchange=()=>resetPairs('Start a new scan for this window.');
+    pairElement('run').onclick=()=>{
+      if(pairWorker) return resetPairs('Scan cancelled.');
+      if(objectsData.length<2) return resetPairs('Waiting for at least two usable orbits. Try again after the catalog loads.');
+      const start=Date.now(),hours=Number(pairElement('hours').value);
+      const names=new Map(objectsData.map(o=>[String(o.norad_id),o.name+' · '+o.norad_id]));
+      resetPairs('Preparing scan…');
+      const fail=()=>resetPairs('Scan failed. Check your connection and try again.');
+      try {
+        const worker=pairWorker=new Worker('/screen-worker.js');
+        pairElement('hours').disabled=true;
+        pairElement('run').textContent='Cancel scan';
+        worker.onerror=()=>{if(pairWorker===worker) fail()};
+        worker.onmessage=({data})=>{
+          if(pairWorker!==worker) return;
+          if(!data.result) {
+            pairElement('status').textContent='Checking pairs · '+data.done+' / '+data.total;
+            return;
+          }
+          const {rows,failed,total}=data.result;
+          const stamp=t=>new Date(t).toISOString().slice(0,19).replace('T',' ');
+          resetPairs(hours+' h from '+stamp(start)+' UTC · '+rows.length+' of '+total+' pairs checked · '+failed+' failed · showing '+Math.min(50,rows.length));
+          if(!rows.length) return;
+          for(const r of rows.slice(0,50)) {
+            const tr=pairElement('body').insertRow();
+            const gap=r.distanceKm<1?(r.distanceKm*1000).toFixed(1)+' m':r.distanceKm.toFixed(3)+' km';
+            for(const value of [names.get(r.a),names.get(r.b),gap,stamp(r.utcMs)+(r.boundary?' · window edge':''),r.speedKmS.toFixed(3)+' km/s'])
+              tr.insertCell().textContent=value;
+          }
+          pairElement('table').hidden=false;
+          pairElement('export').hidden=false;
+          pairElement('export').onclick=()=>{
+            const lines=['norad_a,norad_b,closest_utc,gap_km,relative_speed_km_s,window_edge,start_utc,hours'];
+            for(const r of rows) lines.push([r.a,r.b,new Date(r.utcMs).toISOString(),r.distanceKm,r.speedKmS,r.boundary,new Date(start).toISOString(),hours].join(','));
+            const link=document.createElement('a');
+            link.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/csv'}));
+            link.download='passes-'+start+'.csv';
+            link.click();
+            setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+          };
+        };
+        worker.postMessage({mode:'pairs',start,hours,catalog:objectsData.map(({norad_id,liveOrbit})=>({norad_id,liveOrbit}))});
+      } catch { fail(); }
+    };
 
     // Tabs Navigation
     function switchTab(tabId, el) {

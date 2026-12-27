@@ -1,6 +1,12 @@
 // One worker per selection. Terminating it cancels the previous search.
 importScripts('https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js', '/encounter.js');
 self.onmessage = ({data}) => {
+  if (data.mode === "pairs") {
+    const result=screenPairs(data.catalog,data.start,data.hours,satellite,
+      (done,total)=>self.postMessage({done,total}));
+    self.postMessage({result});
+    return;
+  }
   if (data.mode === 'covariance') {
     try {
       importScripts('/covariance.js');
